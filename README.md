@@ -162,3 +162,7 @@ passes (`needs: verify`). The multi-arch image is then published to
 `ghcr.io/pcmehrdad/argo-mcp` (`:<version>`, `:<major>.<minor>`, `:latest`); the
 `VERSION` build-arg stamps `GET /health` and the MCP server version. CI runs
 the same gate plus a Docker build on every push and pull request to `main`.
+
+## License
+
+[MIT](LICENSE) © 2026 Mehrdad Amini
