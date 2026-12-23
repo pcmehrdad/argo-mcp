@@ -1,0 +1,18 @@
+# Copy to: netbird-main.yaml  (same folder)
+# Dashboard → Users → (you or a service user) → Access Tokens → Create
+# Docs: https://docs.netbird.io/api
+# Auth header default: Authorization: Token <PAT>
+# Self-hosted base is usually https://<your-domain>/api
+# Cloud: https://api.netbird.io/api
+
+id: netbird-main
+enabled: true
+label: "NetBird"
+# Origin or …/api both OK (module appends /api when missing)
+baseUrl: https://netbird.example.com/api
+# aliases also accepted: url, token, apiToken, userToken, personalAccessToken
+token: change-me-netbird-pat
+# authStyle: token    # default — Authorization: Token …
+# authStyle: bearer   # Authorization: Bearer …
+timeoutMs: 30000
+# tlsInsecure: true

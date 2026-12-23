@@ -1,0 +1,13 @@
+# Copy to: gitlab-main.yaml  (same folder)
+# Personal Access Token (or project/group token) with the scopes you want.
+# Token permissions = what this MCP can do.
+
+id: gitlab-main
+enabled: true
+label: "GitLab main"
+# Self-hosted or gitlab.com — must include /api/v4
+baseUrl: https://gitlab.example.com/api/v4
+token: change-me-gitlab-access-token
+# authStyle: private_token   # default — header PRIVATE-TOKEN
+# authStyle: bearer          # Authorization: Bearer …
+timeoutMs: 30000

@@ -1,0 +1,11 @@
+.git
+.gitignore
+.env
+data
+logs
+*.md
+argo-mcp
+*.test
+agent-tools
+testdata
+configs

@@ -1,0 +1,131 @@
+// Package contract pins the public MCP surface that clients depend on.
+// Tool names and JSON envelopes are a compatibility promise: changing them
+// breaks existing clients, so additive changes only.
+package contract
+
+// ExpectedToolNames is the exact tools/list catalog the gateway must expose.
+// Order is registration order: gateway tools first, then each module.
+var ExpectedToolNames = []string{
+	"ping",
+	"list_modules",
+	"mikrotik_list_instances",
+	"mikrotik_api",
+	"cloudflare_list_instances",
+	"cloudflare_api",
+	"arvan_list_instances",
+	"arvan_api",
+	"gitlab_list_instances",
+	"gitlab_api",
+	"gitea_list_instances",
+	"gitea_api",
+	"hetzner_list_instances",
+	"hetzner_api",
+	"hetzner_robot_list_instances",
+	"hetzner_robot_api",
+	"proxmox_list_instances",
+	"proxmox_api",
+	"oracle_list_instances",
+	"oracle_api",
+	"30nama_list_instances",
+	"30nama_search",
+	"30nama_title",
+	"30nama_downloads",
+	"30nama_api",
+	"kubernetes_list_instances",
+	"kubernetes_api",
+	"talos_list_instances",
+	"talos_api",
+	"netbird_list_instances",
+	"netbird_api",
+}
+
+// HealthBody is GET /health JSON.
+type HealthBody struct {
+	Status  string `json:"status"`
+	Service string `json:"service"`
+	Version string `json:"version"`
+	MCP     string `json:"mcp"`
+}
+
+const (
+	HealthStatus  = "ok"
+	HealthService = "argo-mcp"
+	HealthMCPPath = "/mcp"
+)
+
+// PingResult is the JSON inside ping tool text content.
+type PingResult struct {
+	Status  string  `json:"status"`
+	Service string  `json:"service"`
+	Echo    *string `json:"echo"`
+	TS      string  `json:"ts"`
+}
+
+// ListModulesResult is the JSON inside list_modules text content.
+type ListModulesResult struct {
+	Modules []ModuleInfo `json:"modules"`
+}
+
+type ModuleInfo struct {
+	ID          string `json:"id"`
+	Status      string `json:"status"`
+	Description string `json:"description"`
+	Instances   any    `json:"instances,omitempty"`
+}
+
+// ActiveModuleIDs must stay present with status "active".
+var ActiveModuleIDs = []string{
+	"mikrotik",
+	"cloudflare",
+	"arvan",
+	"gitlab",
+	"gitea",
+	"hetzner",
+	"hetzner-robot",
+	"proxmox",
+	"oracle",
+	"30nama",
+	"kubernetes",
+	"talos",
+	"netbird",
+}
+
+// REST tool success envelopes (generic *_api tools).
+type RestAPIResult struct {
+	InstanceID string `json:"instance_id"`
+	Method     string `json:"method"`
+	URL        string `json:"url"`
+	Status     int    `json:"status"`
+	Data       any    `json:"data"`
+}
+
+// MikroTikAPIResult is mikrotik_api success JSON.
+type MikroTikAPIResult struct {
+	InstanceID string           `json:"instance_id"`
+	Words      []string         `json:"words"`
+	Count      int              `json:"count"`
+	Truncated  bool             `json:"truncated"`
+	Rows       []map[string]any `json:"rows"`
+}
+
+// ToolTextContent is the MCP content item shape used everywhere today.
+type ToolTextContent struct {
+	Type string `json:"type"`
+	Text string `json:"text"`
+}
+
+// Env / compose contract (must remain compatible with existing .env + volumes).
+const (
+	DefaultHost      = "0.0.0.0"
+	DefaultPort      = 3100
+	DefaultConfigDir = "/etc/mcp"
+	DefaultLogDir    = "/var/log/mcp"
+	EnvHost          = "MCP_HOST"
+	EnvPort          = "MCP_PORT"
+	EnvAuthToken     = "MCP_AUTH_TOKEN"
+	EnvConfigDir     = "MCP_CONFIG_DIR"
+	EnvLogDir        = "MCP_LOG_DIR"
+	AuditFileName    = "audit.jsonl"
+	MCPPath          = "/mcp"
+	HealthPath       = "/health"
+)

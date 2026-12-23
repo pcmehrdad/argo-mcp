@@ -1,0 +1,18 @@
+.env
+/data/
+/logs/
+/argo-mcp
+/dist/
+*.exe
+*.test
+*.out
+
+# Local MCP secrets / runtime configs (never commit)
+configs/mcp/**/*.yaml
+!configs/mcp/**/*.example.yaml
+configs/mcp/**/*.pem
+configs/mcp/**/*.key
+configs/mcp/**/*.kubeconfig
+configs/mcp/**/*.talosconfig
+configs/mcp/**/kubeconfig
+configs/mcp/**/talosconfig

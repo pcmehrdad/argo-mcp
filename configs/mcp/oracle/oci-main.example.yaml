@@ -1,0 +1,26 @@
+# Copy to: oci-main.yaml  (same folder)
+# Put the API signing private key next to this file (e.g. oci-main.pem).
+# configs/mcp/** is git-ignored except *.example.yaml — PEM stays local.
+#
+# Maps 1:1 from the old keys/<name>.env layout:
+#   OCI_USER_OCID     → userOcid
+#   OCI_TENANCY_OCID  → tenancyOcid  (also default compartmentId)
+#   OCI_FINGERPRINT   → fingerprint
+#   OCI_REGION        → region
+#   OCI_KEY_FILE      → keyFile (relative to this YAML dir)
+#
+# One YAML + PEM per OCI account.
+# Console → Identity → Users → API Keys → Add API Key
+# Prefer least-privilege IAM for MCP.
+
+id: oci-main
+enabled: true
+label: "OCI main"
+userOcid: ocid1.user.oc1..change-me
+tenancyOcid: ocid1.tenancy.oc1..change-me
+fingerprint: "00:00:00:00:00:00:00:00:00:00:00:00:00:00:00:00"
+region: eu-amsterdam-1
+keyFile: oci-main.pem
+# Optional: defaults to tenancyOcid (root compartment), same as oci_lib.Account.compartment_id
+# compartmentId: ocid1.compartment.oc1..change-me
+timeoutMs: 30000

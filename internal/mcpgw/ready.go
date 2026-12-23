@@ -1,0 +1,61 @@
+package mcpgw
+
+import (
+	appserver "github.com/pcmehrdad/argo-mcp/internal/server"
+
+	"github.com/pcmehrdad/argo-mcp/internal/modules/arvan"
+	"github.com/pcmehrdad/argo-mcp/internal/modules/cloudflare"
+	"github.com/pcmehrdad/argo-mcp/internal/modules/gitea"
+	"github.com/pcmehrdad/argo-mcp/internal/modules/gitlab"
+	"github.com/pcmehrdad/argo-mcp/internal/modules/hetzner"
+	"github.com/pcmehrdad/argo-mcp/internal/modules/hetznerrobot"
+	"github.com/pcmehrdad/argo-mcp/internal/modules/kubernetes"
+	"github.com/pcmehrdad/argo-mcp/internal/modules/mikrotik"
+	"github.com/pcmehrdad/argo-mcp/internal/modules/nama"
+	"github.com/pcmehrdad/argo-mcp/internal/modules/netbird"
+	"github.com/pcmehrdad/argo-mcp/internal/modules/oracle"
+	"github.com/pcmehrdad/argo-mcp/internal/modules/proxmox"
+	"github.com/pcmehrdad/argo-mcp/internal/modules/talos"
+)
+
+// Ready probes each module's config cache (cheap with the 2s TTL).
+func Ready() []appserver.ModuleStatus {
+	checks := []struct {
+		id string
+		fn func() (int, error)
+	}{
+		{"mikrotik", count(mikrotik.ListPublic)},
+		{"cloudflare", count(cloudflare.ListPublic)},
+		{"arvan", count(arvan.ListPublic)},
+		{"gitlab", count(gitlab.ListPublic)},
+		{"gitea", count(gitea.ListPublic)},
+		{"hetzner", count(hetzner.ListPublic)},
+		{"hetzner-robot", count(hetznerrobot.ListPublic)},
+		{"proxmox", count(proxmox.ListPublic)},
+		{"oracle", count(oracle.ListPublic)},
+		{"30nama", count(nama.ListPublic)},
+		{"kubernetes", count(kubernetes.ListPublic)},
+		{"talos", count(talos.ListPublic)},
+		{"netbird", count(netbird.ListPublic)},
+	}
+	out := make([]appserver.ModuleStatus, 0, len(checks))
+	for _, c := range checks {
+		n, err := c.fn()
+		st := appserver.ModuleStatus{ID: c.id, OK: err == nil, Instances: n}
+		if err != nil {
+			st.Error = err.Error()
+		}
+		out = append(out, st)
+	}
+	return out
+}
+
+func count[T any](fn func() ([]T, error)) func() (int, error) {
+	return func() (int, error) {
+		v, err := fn()
+		if err != nil {
+			return 0, err
+		}
+		return len(v), nil
+	}
+}

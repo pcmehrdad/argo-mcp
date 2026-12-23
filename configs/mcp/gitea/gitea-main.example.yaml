@@ -1,0 +1,16 @@
+# Copy to: gitea-main.yaml  (same folder)
+# Gitea → Settings → Applications → Generate New Token (name e.g. argo-mcp).
+# Prefer Read scopes; use All (public+private) if you need private repos.
+# Suggested read scopes: repository, organization, user, issue, package, notification, misc.
+# Token permissions = what this MCP can do.
+# Swagger: https://gitea.example.com/api/swagger
+
+id: gitea-main
+enabled: true
+label: "Gitea main"
+# Must include /api/v1
+baseUrl: https://gitea.example.com/api/v1
+token: change-me-gitea-access-token
+# authStyle: token    # default — Authorization: token …
+# authStyle: bearer   # Authorization: Bearer …
+timeoutMs: 30000

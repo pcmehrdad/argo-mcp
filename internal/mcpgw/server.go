@@ -1,0 +1,58 @@
+package mcpgw
+
+import (
+	"github.com/mark3labs/mcp-go/server"
+
+	"github.com/pcmehrdad/argo-mcp/internal/modules/arvan"
+	"github.com/pcmehrdad/argo-mcp/internal/modules/cloudflare"
+	"github.com/pcmehrdad/argo-mcp/internal/modules/gateway"
+	"github.com/pcmehrdad/argo-mcp/internal/modules/gitea"
+	"github.com/pcmehrdad/argo-mcp/internal/modules/gitlab"
+	"github.com/pcmehrdad/argo-mcp/internal/modules/hetzner"
+	"github.com/pcmehrdad/argo-mcp/internal/modules/hetznerrobot"
+	"github.com/pcmehrdad/argo-mcp/internal/modules/kubernetes"
+	"github.com/pcmehrdad/argo-mcp/internal/modules/mikrotik"
+	"github.com/pcmehrdad/argo-mcp/internal/modules/nama"
+	"github.com/pcmehrdad/argo-mcp/internal/modules/netbird"
+	"github.com/pcmehrdad/argo-mcp/internal/modules/oracle"
+	"github.com/pcmehrdad/argo-mcp/internal/modules/proxmox"
+	"github.com/pcmehrdad/argo-mcp/internal/modules/talos"
+	"github.com/pcmehrdad/argo-mcp/internal/version"
+)
+
+func New(configRoot string) *server.MCPServer {
+	arvan.Init(configRoot)
+	cloudflare.Init(configRoot)
+	gitlab.Init(configRoot)
+	gitea.Init(configRoot)
+	hetzner.Init(configRoot)
+	hetznerrobot.Init(configRoot)
+	mikrotik.Init(configRoot)
+	nama.Init(configRoot)
+	oracle.Init(configRoot)
+	proxmox.Init(configRoot)
+	kubernetes.Init(configRoot)
+	talos.Init(configRoot)
+	netbird.Init(configRoot)
+
+	s := server.NewMCPServer("argo-mcp", version.Version,
+		server.WithToolCapabilities(true),
+	)
+
+	gateway.Register(s)
+	mikrotik.Register(s)
+	cloudflare.Register(s)
+	arvan.Register(s)
+	gitlab.Register(s)
+	gitea.Register(s)
+	hetzner.Register(s)
+	hetznerrobot.Register(s)
+	proxmox.Register(s)
+	oracle.Register(s)
+	nama.Register(s)
+	kubernetes.Register(s)
+	talos.Register(s)
+	netbird.Register(s)
+
+	return s
+}

@@ -1,0 +1,10 @@
+# Copy to: hetzner-main.yaml  (same folder)
+# Cloud Console → Security → API Tokens → Prefer Read-only.
+# Token permissions = what this MCP can do.
+
+id: hetzner-main
+enabled: true
+label: "Hetzner Cloud (read)"
+apiToken: change-me-hetzner-api-token
+# baseUrl: https://api.hetzner.cloud/v1
+timeoutMs: 30000

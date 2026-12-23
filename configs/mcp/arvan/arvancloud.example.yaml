@@ -1,0 +1,10 @@
+# Copy to: arvancloud.yaml  (same folder)
+# Dashboard → API Keys. Authorization header format: Apikey <uuid>
+# You can put either the raw UUID or the full "Apikey …" string.
+
+id: arvancloud
+enabled: true
+label: "ArvanCloud CDN"
+apiKey: change-me-arvan-api-key
+# baseUrl: https://napi.arvancloud.ir/cdn/4.0
+timeoutMs: 30000

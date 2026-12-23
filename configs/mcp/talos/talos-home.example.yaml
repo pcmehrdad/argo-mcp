@@ -1,0 +1,16 @@
+# Copy your talosctl config next to this file, then rename this example:
+#   cp ~/.talos/config configs/mcp/talos/talos-home.talosconfig
+#   cp configs/mcp/talos/talos-home.example.yaml configs/mcp/talos/talos-home.yaml
+#
+# Secrets stay in the talosconfig file — this YAML only points at it.
+
+id: talos-home
+enabled: true
+label: "Home Talos"
+talosconfig: talos-home.talosconfig
+# context: home                # optional; defaults to context in talosconfig
+# endpoints:                   # optional override of endpoints from talosconfig
+#   - 192.0.2.11
+# nodes:                       # optional default target nodes for requests
+#   - 192.0.2.11
+timeoutMs: 60000

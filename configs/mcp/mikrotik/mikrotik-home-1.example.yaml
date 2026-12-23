@@ -1,0 +1,21 @@
+# Copy to: mikrotik-home-1.yaml  (same folder)
+# Uses RouterOS API (/ip/service api or api-ssl) — NOT Winbox 8291, NOT REST www.
+
+id: mikrotik-home-1
+enabled: true
+label: "Home MikroTik #1"
+host: 192.0.2.1
+port: 8728
+# tls: false          # false = plain api (8728). true = api-ssl (8729 or remapped e.g. 8799)
+# tlsInsecure: true   # default false; set true only when tls: true with self-signed / IP certs
+user: mcp-readonly
+password: change-me-mikrotik-password
+timeoutMs: 10000
+
+# --- api-ssl example (remapped port) ---
+# host: 203.0.113.10
+# port: 8799
+# tls: true           # REQUIRED for api-ssl — tlsInsecure alone does nothing
+# tlsInsecure: true
+# user: mcp-readonly
+# password: "…"

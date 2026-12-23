@@ -1,0 +1,44 @@
+version: 2
+
+project_name: argo-mcp
+
+before:
+  hooks:
+    - go mod tidy
+
+builds:
+  - id: argo-mcp
+    main: .
+    binary: argo-mcp
+    env:
+      - CGO_ENABLED=0
+    goos:
+      - linux
+    goarch:
+      - amd64
+      - arm64
+    flags:
+      - -trimpath
+    ldflags:
+      - -s -w -X github.com/pcmehrdad/argo-mcp/internal/version.Version={{ .Version }} -X github.com/pcmehrdad/argo-mcp/internal/version.Commit={{ .FullCommit }} -X github.com/pcmehrdad/argo-mcp/internal/version.BuildDate={{ .Date }}
+
+archives:
+  - id: default
+    formats:
+      - tar.gz
+    name_template: "{{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
+    files:
+      - README.md
+      - example.env
+      - configs/mcp/**/*.example.yaml
+
+checksum:
+  name_template: checksums.txt
+
+changelog:
+  sort: asc
+  filters:
+    exclude:
+      - "^docs:"
+      - "^test:"
+      - "^chore:"

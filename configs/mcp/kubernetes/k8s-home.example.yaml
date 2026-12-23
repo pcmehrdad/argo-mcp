@@ -1,0 +1,14 @@
+# Copy your kubectl config next to this file, then rename this example:
+#   cp ~/.kube/config configs/mcp/kubernetes/k8s-home.kubeconfig
+#   cp configs/mcp/kubernetes/k8s-home.example.yaml configs/mcp/kubernetes/k8s-home.yaml
+#
+# Secrets stay in the kubeconfig file — this YAML only points at it.
+
+id: k8s-home
+enabled: true
+label: "Home Kubernetes"
+kubeconfig: k8s-home.kubeconfig
+# context: my-context          # optional; defaults to current-context in kubeconfig
+# namespace: default           # optional default namespace override
+timeoutMs: 60000
+# insecure: false              # only for broken TLS labs; prefer proper CA in kubeconfig

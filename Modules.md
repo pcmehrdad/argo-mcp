@@ -1,0 +1,146 @@
+# argo-mcp — Modules
+
+Every module follows the same shape: one YAML file per instance under `configs/mcp/<module>/`, plus two kinds of tools — `<prefix>_list_instances` (never returns secrets) and `<prefix>_api` (generic passthrough to the upstream API).
+
+- **13 active modules** — see [Active modules](#active-modules).
+- **2 planned placeholders** — `nginx`, `loadbalancer` (reported by `list_modules` with `status: "planned"`).
+- **Future ideas** — see [Future-List.md](Future-List.md).
+
+## Contents
+
+- [Gateway tools](#gateway-tools)
+- [Active modules](#active-modules)
+- [Tool catalog](#tool-catalog)
+- [Instance config reference](#instance-config-reference)
+- [Planned modules](#planned-modules)
+
+---
+
+## Gateway tools
+
+Two tools belong to the gateway itself, not to any module. They make no upstream calls.
+
+| Tool | Purpose |
+|---|---|
+| `ping` | Health check, echoes an optional `message`. |
+| `list_modules` | Lists every module with `status` (`active` / `unhealthy` / `planned`), a description, and its loaded instances. |
+
+`list_modules` is the authoritative source of truth at runtime; the tables below mirror it.
+
+---
+
+## Active modules
+
+| # | Module ID | Config dir | Upstream / Auth | Config example |
+|---|---|---|---|---|
+| 1 | `mikrotik` | `configs/mcp/mikrotik/` | RouterOS API — `user` / `password` (plain `api` or `api-ssl`) | [`mikrotik-home-1.example.yaml`](configs/mcp/mikrotik/mikrotik-home-1.example.yaml) |
+| 2 | `cloudflare` | `configs/mcp/cloudflare/` | Cloudflare API v4 — API token | [`cloudflare-all.example.yaml`](configs/mcp/cloudflare/cloudflare-all.example.yaml) |
+| 3 | `arvan` | `configs/mcp/arvan/` | ArvanCloud CDN API — `Apikey` header | [`arvancloud.example.yaml`](configs/mcp/arvan/arvancloud.example.yaml) |
+| 4 | `gitlab` | `configs/mcp/gitlab/` | GitLab API v4 — personal/project/private token | [`gitlab-main.example.yaml`](configs/mcp/gitlab/gitlab-main.example.yaml) |
+| 5 | `gitea` | `configs/mcp/gitea/` | Gitea API v1 — access token | [`gitea-main.example.yaml`](configs/mcp/gitea/gitea-main.example.yaml) |
+| 6 | `hetzner` | `configs/mcp/hetzner/` | Hetzner Cloud API — API token | [`hetzner-main.example.yaml`](configs/mcp/hetzner/hetzner-main.example.yaml) |
+| 7 | `hetzner-robot` | `configs/mcp/hetzner-robot/` | Hetzner Robot Web Service — HTTP Basic (`user` / `password`) | [`hetzner-robot-main.example.yaml`](configs/mcp/hetzner-robot/hetzner-robot-main.example.yaml) |
+| 8 | `proxmox` | `configs/mcp/proxmox/` | Proxmox VE API2/JSON — API token (`token_id` + `secret`) | [`proxmox-home-1.example.yaml`](configs/mcp/proxmox/proxmox-home-1.example.yaml) |
+| 9 | `oracle` | `configs/mcp/oracle/` | OCI REST — API-key signing (`userOcid`, `tenancyOcid`, `fingerprint`, `keyFile`) | [`oci-main.example.yaml`](configs/mcp/oracle/oci-main.example.yaml) |
+| 10 | `30nama` | `configs/mcp/30nama/` | 30nama API — `apiKey` (`c-api-key`) + `token` (`c-token`) | [`30nama-main.example.yaml`](configs/mcp/30nama/30nama-main.example.yaml) |
+| 11 | `kubernetes` | `configs/mcp/kubernetes/` | Kubernetes API — kubeconfig file | [`k8s-home.example.yaml`](configs/mcp/kubernetes/k8s-home.example.yaml) |
+| 12 | `talos` | `configs/mcp/talos/` | Talos Linux API — talosconfig file | [`talos-home.example.yaml`](configs/mcp/talos/talos-home.example.yaml) |
+| 13 | `netbird` | `configs/mcp/netbird/` | NetBird REST API — PAT / bearer token | [`netbird-main.example.yaml`](configs/mcp/netbird/netbird-main.example.yaml) |
+
+Notes:
+
+- The **module ID** is what `list_modules` returns; the **tool prefix** is usually the ID with `-` replaced by `_` (`hetzner-robot` → `hetzner_robot_*`).
+- `kubernetes` and `talos` also read a client config file placed next to the instance YAML (`.kubeconfig` / `.talosconfig`).
+- Files ending in `.example.yaml` and anything with a `.yml` suffix are **not** loaded.
+
+---
+
+## Tool catalog
+
+### Modules with exactly two tools
+
+Most modules expose only the standard pair:
+
+| Module ID | `*_list_instances` | `*_api` |
+|---|---|---|
+| `mikrotik` | `mikrotik_list_instances` | `mikrotik_api` |
+| `cloudflare` | `cloudflare_list_instances` | `cloudflare_api` |
+| `arvan` | `arvan_list_instances` | `arvan_api` |
+| `gitlab` | `gitlab_list_instances` | `gitlab_api` |
+| `gitea` | `gitea_list_instances` | `gitea_api` |
+| `hetzner` | `hetzner_list_instances` | `hetzner_api` |
+| `hetzner-robot` | `hetzner_robot_list_instances` | `hetzner_robot_api` |
+| `proxmox` | `proxmox_list_instances` | `proxmox_api` |
+| `oracle` | `oracle_list_instances` | `oracle_api` |
+| `kubernetes` | `kubernetes_list_instances` | `kubernetes_api` |
+| `talos` | `talos_list_instances` | `talos_api` |
+| `netbird` | `netbird_list_instances` | `netbird_api` |
+
+### Modules with extra curated tools
+
+| Module ID | Tools |
+|---|---|
+| `30nama` | `30nama_list_instances`, `30nama_search`, `30nama_title`, `30nama_downloads`, `30nama_api` |
+
+### Gateway
+
+| Tool | Purpose |
+|---|---|
+| `ping` | Gateway health check |
+| `list_modules` | Module status + instance inventory |
+
+The full flat list is pinned in [`internal/contract/tools.go`](internal/contract/tools.go) (`ExpectedToolNames`); that file is the contract for client compatibility — do not reorder or rename without updating it and the clients.
+
+---
+
+## Instance config reference
+
+### Common keys (all modules)
+
+| Key | Type | Default | Meaning |
+|---|---|---|---|
+| `id` | string | *(required)* | Unique instance ID, used as `instance_id` in tool calls. Duplicate → first file wins. |
+| `enabled` | bool | `true` | Set to `false` to keep the file but skip the instance. |
+| `label` | string | `""` | Human-readable name returned by `*_list_instances`. |
+| `timeoutMs` | int | module default | Per-request timeout in milliseconds. |
+
+### Module-specific keys
+
+| Module ID | Keys |
+|---|---|
+| `mikrotik` | `host`, `port` (8728 / 8729), `user`, `password`, `tls`, `tlsInsecure` |
+| `cloudflare` | `apiToken`, `accountId`, `accounts[]` (`id`, `name`, `label`), `baseUrl` |
+| `arvan` | `apiKey`, `baseUrl` |
+| `gitlab` | `token`, `authStyle`, `baseUrl` |
+| `gitea` | `token`, `authStyle`, `baseUrl` |
+| `hetzner` | `apiToken`, `baseUrl` |
+| `hetzner-robot` | `user`, `password`, `baseUrl` |
+| `proxmox` | `host`, `port`, `token_id`, `secret`, `tlsInsecure`, `baseUrl` |
+| `oracle` | `userOcid`, `tenancyOcid`, `fingerprint`, `region`, `keyFile`, `compartmentId` |
+| `30nama` | `apiKey`, `token`, `session`, `baseUrl`, `preferredProtocol`, `endpointBackupUrl`, `userAgent`, `platform`, `appVersion`, `tlsInsecure` |
+| `kubernetes` | `kubeconfig`, `context`, `namespace`, `insecure` / `tlsInsecure` |
+| `talos` | `talosconfig`, `context`, `endpoints[]`, `nodes[]` |
+| `netbird` | `baseUrl` (alias `url`), `token` (alias `apiToken`, `personalAccessToken`), `authStyle`, `tlsInsecure` |
+
+Snake_case aliases exist for some keys for backward compatibility (e.g. `api_key` for `apiKey`, `key_file` for `keyFile`, `talosConfig` for `talosconfig`) — prefer the camelCase form in new files.
+
+### TLS
+
+`tlsInsecure` defaults to `false`. Set it to `true` per instance for self-signed certificates — e.g. Proxmox or a MikroTik `api-ssl` on a remapped port (in that case `tls: true` is also required).
+
+### Secrets
+
+Real `*.yaml` instance files, keys, kubeconfigs and talosconfigs under `configs/mcp/` are git-ignored. Only `*.example.yaml` placeholders are committed. `*_list_instances` never returns secret fields.
+
+---
+
+## Planned modules
+
+`list_modules` always appends these with `status: "planned"`:
+
+| Module ID | Description |
+|---|---|
+| `nginx` | Nginx / reverse-proxy status |
+| `loadbalancer` | Load-balancer health / backends |
+
+Candidates beyond these are tracked in [Future-List.md](Future-List.md), each with API notes, auth fields, transport type and the expected tool names.

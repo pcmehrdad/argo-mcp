@@ -1,0 +1,13 @@
+# Copy to: proxmox-home-1.yaml  (same folder)
+# Datacenter → Permissions → API Tokens
+# Prefer Privilege Separation + PVEAuditor (or tighter ACLs) later.
+
+id: proxmox-home-1
+enabled: true
+label: "Home Proxmox #1"
+baseUrl: https://192.0.2.10:8006/api2/json
+token_id: root@pam!cursor
+secret: change-me-secret
+# Required for typical LAN / self-signed PVE certs (default is false):
+tlsInsecure: true
+timeoutMs: 30000

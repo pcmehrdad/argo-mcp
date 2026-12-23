@@ -1,0 +1,14 @@
+# Copy to: hetzner-robot-main.yaml  (same folder)
+# Robot web UI → user menu (top right) → Settings → Web service and app settings.
+# This is a webservice user (HTTP Basic), not a Hetzner Cloud API token.
+# Three failed logins block the caller IP for 10 minutes.
+
+id: hetzner-robot-main
+enabled: true
+label: "Hetzner Robot"
+# Webservice users look like #ws+…. The leading # must be inside quotes,
+# otherwise YAML treats the rest of the line as a comment.
+user: "#ws+change-me"
+password: "change-me-robot-webservice-password"
+# baseUrl: https://robot-ws.your-server.de
+timeoutMs: 30000

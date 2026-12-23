@@ -1,0 +1,36 @@
+# Copy to: 30nama-main.yaml  (same folder)
+#
+# 30nama official API (same as npm official-30nama-api / Postman):
+#   POST {base}/api/v1/action/<path>
+#   Headers:
+#     c-api-key  → apiKey   (app API token — SDK field "token")
+#     c-token    → userToken (user session after login — needed for downloads)
+#
+# Where to get values (from your Postman / app):
+#   1) apiKey    = Postman header "c-api-key" (or SDK config.token)
+#   2) userToken = Postman header "c-token" after login
+#                  (login response usually has result.token / session string)
+#
+# Host: leave baseUrl/endPointBase empty to auto-fetch from endpointBackupUrl
+#       (https://raw.githubusercontent.com/EternalC0der/30nama/main/watchlist.json)
+#       Currently resolves to something like: https://HOST/app/api/v1/action/
+
+id: 30nama-main
+enabled: true
+label: "30nama"
+apiKey: change-me-30nama-api-key
+userToken: change-me-30nama-user-session
+
+# Optional explicit host (SDK style, no protocol):
+# endPointBase: 203.0.113.20/app
+# preferredProtocol: https
+
+# Or full action base:
+# baseUrl: https://203.0.113.20/app/api/v1/action/
+
+# endpointBackupUrl: https://raw.githubusercontent.com/EternalC0der/30nama/main/watchlist.json
+# userAgent: Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:84.0) Gecko/20100101 Firefox/84.0
+# platform: NodeJS
+# appVersion: "1.3.198"
+# tlsInsecure: true
+timeoutMs: 30000
