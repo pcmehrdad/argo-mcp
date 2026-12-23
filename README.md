@@ -8,7 +8,7 @@ A single-tenant **MCP gateway** written in Go. It exposes your infrastructure AP
 
 ## Features
 
-- **One endpoint, many backends:** 13 modules, each supporting multiple instances (e.g. several MikroTik routers or Proxmox nodes).
+- **One endpoint, many backends:** 14 modules, each supporting multiple instances (e.g. several MikroTik routers or Proxmox nodes).
 - **Drop-in YAML configs:** one file per instance under `configs/mcp/<module>/`, hot-reloaded every 2s — no restart needed.
 - **Fault-isolated loading:** a broken file is skipped with a warning; other instances keep working.
 - **Audit log:** every call is written to `audit.jsonl` with secrets redacted.
@@ -80,6 +80,7 @@ Each module reads its instances from `configs/mcp/<dir>/*.yaml` and exposes `<pr
 | Virtualization / cluster | `mikrotik`, `proxmox`, `kubernetes`, `talos` |
 | Cloud / network | `cloudflare`, `arvan`, `hetzner`, `hetzner-robot`, `oracle`, `netbird` |
 | Git / code | `gitlab`, `gitea` |
+| Observability | `vlogs` — VictoriaLogs (also `vlogs_query`) |
 | Other | `30nama` (also `30nama_search`, `30nama_title`, `30nama_downloads`) |
 
 Full inventory — every module, its tools, config keys and example file — lives in **[Modules.md](Modules.md)**. Candidate future modules are in **[Future-List.md](Future-List.md)**.

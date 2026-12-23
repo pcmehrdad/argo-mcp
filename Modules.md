@@ -2,8 +2,7 @@
 
 Every module follows the same shape: one YAML file per instance under `configs/mcp/<module>/`, plus two kinds of tools — `<prefix>_list_instances` (never returns secrets) and `<prefix>_api` (generic passthrough to the upstream API).
 
-- **13 active modules** — see [Active modules](#active-modules).
-- **2 planned placeholders** — `nginx`, `loadbalancer` (reported by `list_modules` with `status: "planned"`).
+- **14 active modules** — see [Active modules](#active-modules).
 - **Future ideas** — see [Future-List.md](Future-List.md).
 
 ## Contents
@@ -12,7 +11,6 @@ Every module follows the same shape: one YAML file per instance under `configs/m
 - [Active modules](#active-modules)
 - [Tool catalog](#tool-catalog)
 - [Instance config reference](#instance-config-reference)
-- [Planned modules](#planned-modules)
 
 ---
 
@@ -23,7 +21,7 @@ Two tools belong to the gateway itself, not to any module. They make no upstream
 | Tool | Purpose |
 |---|---|
 | `ping` | Health check, echoes an optional `message`. |
-| `list_modules` | Lists every module with `status` (`active` / `unhealthy` / `planned`), a description, and its loaded instances. |
+| `list_modules` | Lists every module with `status` (`active` / `unhealthy`), a description, and its loaded instances. |
 
 `list_modules` is the authoritative source of truth at runtime; the tables below mirror it.
 
@@ -46,6 +44,7 @@ Two tools belong to the gateway itself, not to any module. They make no upstream
 | 11 | `kubernetes` | `configs/mcp/kubernetes/` | Kubernetes API — kubeconfig file | [`k8s-home.example.yaml`](configs/mcp/kubernetes/k8s-home.example.yaml) |
 | 12 | `talos` | `configs/mcp/talos/` | Talos Linux API — talosconfig file | [`talos-home.example.yaml`](configs/mcp/talos/talos-home.example.yaml) |
 | 13 | `netbird` | `configs/mcp/netbird/` | NetBird REST API — PAT / bearer token | [`netbird-main.example.yaml`](configs/mcp/netbird/netbird-main.example.yaml) |
+| 14 | `vlogs` | `configs/mcp/vlogs/` | VictoriaLogs LogsQL HTTP API — bearer token, Basic auth, or none | [`vlogs-main.example.yaml`](configs/mcp/vlogs/vlogs-main.example.yaml) |
 
 Notes:
 
@@ -81,6 +80,9 @@ Most modules expose only the standard pair:
 | Module ID | Tools |
 |---|---|
 | `30nama` | `30nama_list_instances`, `30nama_search`, `30nama_title`, `30nama_downloads`, `30nama_api` |
+| `vlogs` | `vlogs_list_instances`, `vlogs_query`, `vlogs_api` |
+
+`vlogs_query` runs LogsQL against `/select/logsql/query` and returns parsed rows, capped by `limit` (instance `defaultLimit` / `maxLimit`). Always scope it with a time filter such as `_time:15m error`. `vlogs_api` reaches any other endpoint (`hits`, `facets`, `stats_query`, `field_names`, `streams`, …); POST bodies are form-encoded and JSON-lines responses come back as rows. The streaming `/select/logsql/tail` endpoint is refused.
 
 ### Gateway
 
@@ -121,6 +123,7 @@ The full flat list is pinned in [`internal/contract/tools.go`](internal/contract
 | `kubernetes` | `kubeconfig`, `context`, `namespace`, `insecure` / `tlsInsecure` |
 | `talos` | `talosconfig`, `context`, `endpoints[]`, `nodes[]` |
 | `netbird` | `baseUrl` (alias `url`), `token` (alias `apiToken`, `personalAccessToken`), `authStyle`, `tlsInsecure` |
+| `vlogs` | `baseUrl` (alias `url`), `bearerToken` (alias `token`) **or** `user` (alias `username`) + `password`, `headers`, `accountId`, `projectId`, `defaultLimit` (100), `maxLimit` (1000), `tlsInsecure`; default `timeoutMs` 60000 |
 
 Snake_case aliases exist for some keys for backward compatibility (e.g. `api_key` for `apiKey`, `key_file` for `keyFile`, `talosConfig` for `talosconfig`) — prefer the camelCase form in new files.
 
@@ -134,13 +137,4 @@ Real `*.yaml` instance files, keys, kubeconfigs and talosconfigs under `configs/
 
 ---
 
-## Planned modules
-
-`list_modules` always appends these with `status: "planned"`:
-
-| Module ID | Description |
-|---|---|
-| `nginx` | Nginx / reverse-proxy status |
-| `loadbalancer` | Load-balancer health / backends |
-
-Candidates beyond these are tracked in [Future-List.md](Future-List.md), each with API notes, auth fields, transport type and the expected tool names.
+Candidate future modules are tracked in [Future-List.md](Future-List.md), each with API notes, auth fields, transport type and the expected tool names. A module is either implemented and listed above, or not exposed at all.

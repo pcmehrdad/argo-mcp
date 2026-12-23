@@ -21,6 +21,7 @@ import (
 	"github.com/pcmehrdad/argo-mcp/internal/modules/oracle"
 	"github.com/pcmehrdad/argo-mcp/internal/modules/proxmox"
 	"github.com/pcmehrdad/argo-mcp/internal/modules/talos"
+	"github.com/pcmehrdad/argo-mcp/internal/modules/vlogs"
 )
 
 func Register(s *server.MCPServer) {
@@ -60,6 +61,7 @@ func Register(s *server.MCPServer) {
 			modStatus("kubernetes", "Kubernetes API (kubeconfig file). Tools: kubernetes_list_instances, kubernetes_api", kubernetes.ListPublic),
 			modStatus("talos", "Talos Linux API (talosconfig file). Tools: talos_list_instances, talos_api", talos.ListPublic),
 			modStatus("netbird", "NetBird REST API (PAT Token/Bearer). Tools: netbird_list_instances, netbird_api", netbird.ListPublic),
+			modStatus("vlogs", "VictoriaLogs LogsQL HTTP API (bearer/basic/none). Tools: vlogs_list_instances, vlogs_query, vlogs_api", vlogs.ListPublic),
 		}
 		return mcputil.TextOK("list_modules", nil, map[string]any{"modules": modules}), nil
 	})

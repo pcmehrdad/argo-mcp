@@ -37,6 +37,9 @@ var ExpectedToolNames = []string{
 	"talos_api",
 	"netbird_list_instances",
 	"netbird_api",
+	"vlogs_list_instances",
+	"vlogs_query",
+	"vlogs_api",
 }
 
 // HealthBody is GET /health JSON.
@@ -88,6 +91,7 @@ var ActiveModuleIDs = []string{
 	"kubernetes",
 	"talos",
 	"netbird",
+	"vlogs",
 }
 
 // REST tool success envelopes (generic *_api tools).

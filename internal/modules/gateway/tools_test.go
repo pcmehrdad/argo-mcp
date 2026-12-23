@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/pcmehrdad/argo-mcp/internal/contract"
 	"github.com/pcmehrdad/argo-mcp/internal/mcpgw"
 )
 
@@ -87,8 +88,8 @@ func TestListModules_ActiveOnly(t *testing.T) {
 	if !ok {
 		t.Fatalf("modules missing: %+v", p)
 	}
-	if len(mods) != 13 {
-		t.Fatalf("want 13 modules, got %d", len(mods))
+	if len(mods) != len(contract.ActiveModuleIDs) {
+		t.Fatalf("want %d modules, got %d", len(contract.ActiveModuleIDs), len(mods))
 	}
 	seen := map[string]bool{}
 	for _, m := range mods {
@@ -108,7 +109,7 @@ func TestListModules_ActiveOnly(t *testing.T) {
 		}
 		seen[id] = true
 	}
-	for _, want := range []string{"mikrotik", "cloudflare", "30nama", "netbird", "kubernetes"} {
+	for _, want := range contract.ActiveModuleIDs {
 		if !seen[want] {
 			t.Fatalf("missing module %s in %v", want, seen)
 		}

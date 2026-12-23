@@ -1,0 +1,25 @@
+# Copy to: vlogs-main.yaml  (same folder)
+# Docs: https://docs.victoriametrics.com/victorialogs/querying/
+# baseUrl = VictoriaLogs origin (default port 9428) or vmauth prefix; /select/logsql is appended per call.
+
+id: vlogs-main
+enabled: true
+label: "VictoriaLogs"
+baseUrl: https://vlogs.example.com
+
+# Auth (pick one, or none for an open LAN endpoint):
+# bearerToken: change-me
+# user: vlogs-reader
+# password: change-me
+# headers:
+#   X-Custom: value
+
+# Multi-tenant (optional; default tenant 0:0):
+# accountId: "0"
+# projectId: "0"
+
+# Row caps for vlogs_query:
+# defaultLimit: 100
+# maxLimit: 1000
+timeoutMs: 60000
+# tlsInsecure: true

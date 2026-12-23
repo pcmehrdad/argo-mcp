@@ -17,6 +17,7 @@ import (
 	"github.com/pcmehrdad/argo-mcp/internal/modules/oracle"
 	"github.com/pcmehrdad/argo-mcp/internal/modules/proxmox"
 	"github.com/pcmehrdad/argo-mcp/internal/modules/talos"
+	"github.com/pcmehrdad/argo-mcp/internal/modules/vlogs"
 	"github.com/pcmehrdad/argo-mcp/internal/version"
 )
 
@@ -34,6 +35,7 @@ func New(configRoot string) *server.MCPServer {
 	kubernetes.Init(configRoot)
 	talos.Init(configRoot)
 	netbird.Init(configRoot)
+	vlogs.Init(configRoot)
 
 	s := server.NewMCPServer("argo-mcp", version.Version,
 		server.WithToolCapabilities(true),
@@ -53,6 +55,7 @@ func New(configRoot string) *server.MCPServer {
 	kubernetes.Register(s)
 	talos.Register(s)
 	netbird.Register(s)
+	vlogs.Register(s)
 
 	return s
 }

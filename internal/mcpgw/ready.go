@@ -16,6 +16,7 @@ import (
 	"github.com/pcmehrdad/argo-mcp/internal/modules/oracle"
 	"github.com/pcmehrdad/argo-mcp/internal/modules/proxmox"
 	"github.com/pcmehrdad/argo-mcp/internal/modules/talos"
+	"github.com/pcmehrdad/argo-mcp/internal/modules/vlogs"
 )
 
 // Ready probes each module's config cache (cheap with the 2s TTL).
@@ -37,6 +38,7 @@ func Ready() []appserver.ModuleStatus {
 		{"kubernetes", count(kubernetes.ListPublic)},
 		{"talos", count(talos.ListPublic)},
 		{"netbird", count(netbird.ListPublic)},
+		{"vlogs", count(vlogs.ListPublic)},
 	}
 	out := make([]appserver.ModuleStatus, 0, len(checks))
 	for _, c := range checks {
