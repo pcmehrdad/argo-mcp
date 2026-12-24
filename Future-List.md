@@ -4,32 +4,11 @@ Candidate modules for the argo-mcp gateway. Each follows the current v2+ pattern
 
 Auth column: what the instance YAML stores. `Transport` column: `REST` = fits the current `internal/upstream` HTTP pattern; otherwise note what is special.
 
-> **Note:** the existing 16 modules (`mikrotik`, `cloudflare`, `arvan`, `gitlab`, `gitea`, `hetzner`, `hetzner-robot`, `proxmox`, `oracle`, `30nama`, `kubernetes`, `talos`, `netbird`, `vlogs`, `mcp`, `freepbx`) are not repeated here.
+> **Note:** the existing 17 modules (`mikrotik`, `cloudflare`, `arvan`, `gitlab`, `gitea`, `hetzner`, `hetzner-robot`, `proxmox`, `oracle`, `30nama`, `kubernetes`, `talos`, `netbird`, `vlogs`, `mcp`, `freepbx`, `npm`) are not repeated here.
 
 ---
 
 ## Reverse Proxy / Ingress
-
-### 1. nginx-proxy-manager
-
-- **What:** Manage proxy hosts, redirections, TCP/UDP streams, Let's Encrypt certs, access lists.
-- **Why:** The most common homelab reverse proxy; pairs perfectly with the existing Cloudflare module (expose a container end-to-end: DNS + proxy host + cert).
-- **API:** REST at `:81/api` with JWT (`POST /api/tokens` with email/password → `Token` header).
-- **Auth:** `baseUrl`, `email`, `password` (module handles JWT login + auto re-auth on 401). Use a dedicated non-admin NPM user.
-- **Tools:** `npm_api`. Bonus composite tools later: `expose_service` (DNS record + proxy host in one call), `diagnose_service` (hop-by-hop read-only check from domain to container).
-- **Transport:** REST.
-- **Example YAML:**
-
-```yaml
-# Copy to: npm-main.yaml
-id: npm-main
-enabled: true
-label: "Nginx Proxy Manager"
-baseUrl: http://192.0.2.10:81
-email: mcp@example.com
-password: change-me-npm-password
-timeoutMs: 30000
-```
 
 ### 2. traefik
 
@@ -1986,16 +1965,15 @@ timeoutMs: 30000
 
 **Tier 1 — biggest value, trivial with the current upstream pattern (pure REST):**
 
-1. `nginx-proxy-manager` (1)
-2. `portainer` (7)
-3. `github` (48)
-4. `grafana` (37)
-5. `prometheus` (38)
-6. `opnsense` (13)
-7. `adguard-home` (16)
-8. `truenas` (24)
-9. `proxmox-backup-server` (25)
-10. `vault` (43)
+1. `portainer` (7)
+2. `github` (48)
+3. `grafana` (37)
+4. `prometheus` (38)
+5. `opnsense` (13)
+6. `adguard-home` (16)
+7. `truenas` (24)
+8. `proxmox-backup-server` (25)
+9. `vault` (43)
 
 **Tier 2 — needs a small client feature first:**
 
@@ -2022,7 +2000,7 @@ timeoutMs: 30000
 **Shared helpers that unlock many modules at once:**
 
 - Session-cookie login + auto re-login → 3x-ui, s-ui, qbittorrent, pihole, synology, wg-easy, unifi
-- JWT login + refresh → marzban, nginx-proxy-manager, argocd, bluesky
+- JWT login + refresh → marzban, argocd, bluesky (note: `internal/modules/npm` already implements JWT login + auto re-auth on 401 as a reference)
 - OAuth2 (client-credentials / refresh-token) → contabo, keycloak, x, reddit, youtube, google-workspace (note: `internal/modules/freepbx` already implements OAuth2 `client_credentials` token caching as a reference)
 - Request signing → aws/minio (SigV4), ovhcloud, aapanel
 - SSH client (key or password, `deviceType`) → ssh, SFTP, cisco, juniper, huawei
