@@ -1,21 +1,26 @@
-FROM golang:1.27-alpine AS build
+FROM --platform=$BUILDPLATFORM golang:1.27-alpine AS build
+ARG TARGETOS
+ARG TARGETARCH
 ARG VERSION=dev
 ARG COMMIT=none
 ARG BUILD_DATE=unknown
 WORKDIR /src
 RUN apk add --no-cache ca-certificates git
 COPY go.mod go.sum ./
-RUN go mod download
+RUN --mount=type=cache,target=/go/pkg/mod \
+    go mod download
 COPY main.go ./
 COPY internal ./internal
-RUN CGO_ENABLED=0 go build -trimpath \
+RUN --mount=type=cache,target=/go/pkg/mod \
+    --mount=type=cache,target=/root/.cache/go-build \
+    CGO_ENABLED=0 GOOS=${TARGETOS} GOARCH=${TARGETARCH} go build -trimpath \
     -ldflags="-s -w \
     -X github.com/pcmehrdad/argo-mcp/internal/version.Version=${VERSION} \
     -X github.com/pcmehrdad/argo-mcp/internal/version.Commit=${COMMIT} \
     -X github.com/pcmehrdad/argo-mcp/internal/version.BuildDate=${BUILD_DATE}" \
     -o /out/argo-mcp .
 
-FROM alpine:3.22
+FROM alpine:latest
 LABEL maintainer="Mehrdad Amini" \
       description="Argo MCP gateway (Go)"
 RUN apk add --no-cache ca-certificates curl \
