@@ -33,6 +33,7 @@ var ExpectedToolNames = []string{
 	"freepbx_schema",
 	"freepbx_reload",
 	"freepbx_rest",
+	"npm_api",
 }
 
 // HealthBody is GET /health JSON.
@@ -87,6 +88,7 @@ var ActiveModuleIDs = []string{
 	"vlogs",
 	"mcp",
 	"freepbx",
+	"npm",
 }
 
 // REST tool success envelopes (generic *_api tools).

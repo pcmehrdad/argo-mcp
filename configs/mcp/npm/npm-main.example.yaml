@@ -1,0 +1,10 @@
+# Nginx Proxy Manager REST API (/api, JWT auth with auto re-login on 401).
+# Copy to npm-main.yaml (not .example). Use a dedicated non-admin NPM user if possible.
+id: npm-main
+enabled: true
+label: "Nginx Proxy Manager"
+baseUrl: http://192.0.2.10:81
+email: mcp@example.com
+password: change-me-npm-password
+timeoutMs: 60000
+# tlsInsecure: true   # only for self-signed HTTPS certs on a trusted LAN

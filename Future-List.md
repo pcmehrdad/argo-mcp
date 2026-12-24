@@ -1,10 +1,10 @@
 # argo-mcp — Future Module Ideas
 
-Candidate modules for the argo-mcp gateway. Each follows the existing pattern: one YAML per instance under `configs/mcp/<module>/`, `*_list_instances` + `*_api` tools, secrets stay in local YAML (git-ignored).
+Candidate modules for the argo-mcp gateway. Each follows the current v2+ pattern: one YAML per instance under `configs/mcp/<module>/` (secrets stay in local YAML, git-ignored; commit `*.example.yaml`), instance discovery via the single gateway tool `list_instances` (optionally filtered by `module`), and only action tool(s) per module (typically `*_api`, plus curated helpers where useful — no per-module `*_list_instances` tools).
 
 Auth column: what the instance YAML stores. `Transport` column: `REST` = fits the current `internal/upstream` HTTP pattern; otherwise note what is special.
 
-> **Note:** the existing 13 modules (mikrotik, cloudflare, arvan, gitlab, gitea, hetzner, hetzner-robot, proxmox, oracle, 30nama, kubernetes, talos, netbird) are not repeated here.
+> **Note:** the existing 16 modules (`mikrotik`, `cloudflare`, `arvan`, `gitlab`, `gitea`, `hetzner`, `hetzner-robot`, `proxmox`, `oracle`, `30nama`, `kubernetes`, `talos`, `netbird`, `vlogs`, `mcp`, `freepbx`) are not repeated here.
 
 ---
 
@@ -16,7 +16,7 @@ Auth column: what the instance YAML stores. `Transport` column: `REST` = fits th
 - **Why:** The most common homelab reverse proxy; pairs perfectly with the existing Cloudflare module (expose a container end-to-end: DNS + proxy host + cert).
 - **API:** REST at `:81/api` with JWT (`POST /api/tokens` with email/password → `Token` header).
 - **Auth:** `baseUrl`, `email`, `password` (module handles JWT login + auto re-auth on 401). Use a dedicated non-admin NPM user.
-- **Tools:** `npm_list_instances`, `npm_api`. Bonus composite tools later: `expose_service` (DNS record + proxy host in one call), `diagnose_service` (hop-by-hop read-only check from domain to container).
+- **Tools:** `npm_api`. Bonus composite tools later: `expose_service` (DNS record + proxy host in one call), `diagnose_service` (hop-by-hop read-only check from domain to container).
 - **Transport:** REST.
 - **Example YAML:**
 
@@ -37,7 +37,7 @@ timeoutMs: 30000
 - **Why:** API is read-only by design — safest possible module; great for "why is my route 404?" debugging.
 - **API:** `GET /api/http/routers`, `/api/http/services`, `/api/http/middlewares`, `/api/entrypoints`. Secure with basic auth on the api entrypoint.
 - **Auth:** `baseUrl`, `username`, `password` (basic auth) — or none if the dashboard is LAN-locked.
-- **Tools:** `traefik_list_instances`, `traefik_api`.
+- **Tools:** `traefik_api`.
 - **Transport:** REST.
 
 ```yaml
@@ -56,7 +56,7 @@ timeoutMs: 10000
 - **Why:** No dashboard needed; JSON config in/out. Can validate a config before applying.
 - **API:** Admin API on `localhost:2019` — `GET /config/`, `POST /load`, `POST /adapt`. Bind it to `127.0.0.1` or use `admin :2019 { security ... }`.
 - **Auth:** `baseUrl` only (localhost by default); optional basic auth if exposed.
-- **Tools:** `caddy_list_instances`, `caddy_api`.
+- **Tools:** `caddy_api`.
 - **Transport:** REST (JSON body, no standard CRUD — the `_api` tool maps well here).
 
 ```yaml
@@ -73,7 +73,7 @@ timeoutMs: 10000
 - **Why:** Complements nginx-proxy-manager when you need L4/L7 load balancing changes.
 - **API:** Data Plane API on `:5555` (needs a separate container next to HAProxy) with basic auth. `/v2/services/haproxy/configuration/*`.
 - **Auth:** `baseUrl`, `username`, `password`.
-- **Tools:** `haproxy_list_instances`, `haproxy_api`.
+- **Tools:** `haproxy_api`.
 - **Transport:** REST.
 
 ```yaml
@@ -92,7 +92,7 @@ timeoutMs: 30000
 - **Why:** You run Cloudflare Tunnel today; Pangolin is the self-hosted equivalent for private exposure.
 - **API:** REST with API key (created in the Pangolin dashboard: `Settings → API Keys`).
 - **Auth:** `baseUrl`, `apiKey`.
-- **Tools:** `pangolin_list_instances`, `pangolin_api`.
+- **Tools:** `pangolin_api`.
 - **Transport:** REST.
 
 ```yaml
@@ -112,7 +112,7 @@ timeoutMs: 30000
 - **Why:** The foundation module — almost every other homelab module ends with "restart this container".
 - **API:** Docker Engine API (`/var/run/docker.sock` or TCP `2375/2376` with TLS).
 - **Auth:** Unix socket path or TCP host + client certs. **Prefer socket over a local volume mount; expose TCP only with TLS.**
-- **Tools:** `docker_list_instances`, `docker_api`, plus curated wrappers (`docker_ps`, `docker_logs`, `docker_restart`) so the AI never needs raw paths.
+- **Tools:** `docker_api`, plus curated wrappers (`docker_ps`, `docker_logs`, `docker_restart`) so the AI never needs raw paths.
 - **Transport:** Special — needs a Unix socket HTTP client (Docker exposes a plain HTTP-over-socket API; a small client on top of `net.Dial` works, no extra dependency required).
 
 ```yaml
@@ -133,7 +133,7 @@ timeoutMs: 30000
 - **Why:** One token covers every Docker host you already run through Portainer; safer than raw Docker socket.
 - **API:** REST at `/api` with `X-API-Key` header (Portainer → Settings → API keys).
 - **Auth:** `baseUrl`, `apiKey`.
-- **Tools:** `portainer_list_instances`, `portainer_api`.
+- **Tools:** `portainer_api`.
 - **Transport:** REST.
 
 ```yaml
@@ -152,7 +152,7 @@ timeoutMs: 30000
 - **Why:** PaaS layer on top of Docker; one call replaces a dozen UI clicks for redeploys.
 - **API:** REST v4 at `/api/v1` with `Authorization: Bearer <token>` (Coolify → Settings → API).
 - **Auth:** `baseUrl`, `apiToken`.
-- **Tools:** `coolify_list_instances`, `coolify_api`.
+- **Tools:** `coolify_api`.
 - **Transport:** REST.
 
 ```yaml
@@ -169,7 +169,7 @@ timeoutMs: 30000
 - **What:** Similar PaaS scope as Coolify — projects, apps, deployments, domains.
 - **API:** REST with `Authorization: Bearer <token>` (generated in Dokploy settings).
 - **Auth:** `baseUrl`, `apiToken`.
-- **Tools:** `dokploy_list_instances`, `dokploy_api`.
+- **Tools:** `dokploy_api`.
 - **Transport:** REST.
 
 ```yaml
@@ -187,7 +187,7 @@ timeoutMs: 30000
 - **Why:** With Talos/K8s modules you have the cluster control plane; ArgoCD adds the GitOps layer.
 - **API:** gRPC/REST. Simplest: REST at `/api/v1` with JWT from `POST /api/v1/session` (username/password) — or a local account token.
 - **Auth:** `baseUrl`, `username`+`password` **or** `token`.
-- **Tools:** `argocd_list_instances`, `argocd_api`.
+- **Tools:** `argocd_api`.
 - **Transport:** REST.
 
 ```yaml
@@ -207,7 +207,7 @@ timeoutMs: 30000
 - **Why:** If a second cluster ever appears, Rancher is the single control plane over both.
 - **API:** REST at `/v3` with Bearer token (Rancher → Users → API Keys).
 - **Auth:** `baseUrl`, `apiToken`.
-- **Tools:** `rancher_list_instances`, `rancher_api`.
+- **Tools:** `rancher_api`.
 - **Transport:** REST.
 
 ```yaml
@@ -225,7 +225,7 @@ timeoutMs: 30000
 - **Why:** You push images to GHCR/Gitea registry; Harbor adds scanning + retention visibility for self-hosted registries.
 - **API:** REST v2 at `/api/v2.0` with basic auth or robot account.
 - **Auth:** `baseUrl`, `username`, `password` (robot account preferred: `robot$mcp+argo`).
-- **Tools:** `harbor_list_instances`, `harbor_api`.
+- **Tools:** `harbor_api`.
 - **Transport:** REST.
 
 ```yaml
@@ -246,7 +246,7 @@ timeoutMs: 30000
 - **Why:** "Why is this device blocked?" without opening the UI. High-risk module — keep it read-only.
 - **API:** REST at `/api` with key/secret pair (OPNsense → System → Access → Users → API key).
 - **Auth:** `baseUrl`, `apiKey`, `apiSecret` (basic auth under the hood).
-- **Tools:** `opnsense_list_instances`, `opnsense_api`.
+- **Tools:** `opnsense_api`.
 - **Transport:** REST.
 
 ```yaml
@@ -265,7 +265,7 @@ timeoutMs: 30000
 - **What:** Same scope as OPNsense on pfSense.
 - **API:** Via the official pfSense REST API package (System → API). Token auth or basic.
 - **Auth:** `baseUrl`, `token` (or username/password).
-- **Tools:** `pfsense_list_instances`, `pfsense_api`.
+- **Tools:** `pfsense_api`.
 - **Transport:** REST.
 
 ```yaml
@@ -284,7 +284,7 @@ timeoutMs: 30000
 - **Why:** "Which device is this MAC?" and "is the office AP down?" instantly.
 - **API:** REST at `/proxy/network/api` (UDM/UCK) with API key or username/password + CSRF token. Controllers differ —UniFi OS vs classic — normalize internally.
 - **Auth:** `baseUrl`, `apiKey` (preferred, Users → API Keys on UDM) or `username`/`password`.
-- **Tools:** `unifi_list_instances`, `unifi_api`.
+- **Tools:** `unifi_api`.
 - **Transport:** REST (login flow differs between controller types).
 
 ```yaml
@@ -303,7 +303,7 @@ timeoutMs: 30000
 - **Why:** "Did this device get blocked by DNS?" — pairs with Unifi/MikroTik for network triage.
 - **API:** REST at `/control` with basic auth.
 - **Auth:** `baseUrl`, `username`, `password`.
-- **Tools:** `adguard_list_instances`, `adguard_api`.
+- **Tools:** `adguard_api`.
 - **Transport:** REST.
 
 ```yaml
@@ -322,7 +322,7 @@ timeoutMs: 10000
 - **Why:** Same as AdGuard for people running Pi-hole instead.
 - **API:** REST v6 at `/api` with `X-FTL-SID` session (login via `POST /api/auth` with app password) or API token.
 - **Auth:** `baseUrl`, `appPassword` (or `apiToken`).
-- **Tools:** `pihole_list_instances`, `pihole_api`.
+- **Tools:** `pihole_api`.
 - **Transport:** REST (session handshake).
 
 ```yaml
@@ -340,7 +340,7 @@ timeoutMs: 10000
 - **Why:** If you self-host DNS instead of/next to Cloudflare (also handy for split-horizon LAN DNS).
 - **API:** REST at `/api/v1` with `X-API-Key`.
 - **Auth:** `baseUrl`, `apiKey`.
-- **Tools:** `powerdns_list_instances`, `powerdns_api`.
+- **Tools:** `powerdns_api`.
 - **Transport:** REST.
 
 ```yaml
@@ -358,7 +358,7 @@ timeoutMs: 10000
 - **Why:** Modern self-hosted DNS with a complete API; alternative to AdGuard/Pi-hole.
 - **API:** REST at `/api` with `token` (Users → Create Token).
 - **Auth:** `baseUrl`, `token`.
-- **Tools:** `technitium_list_instances`, `technitium_api`.
+- **Tools:** `technitium_api`.
 - **Transport:** REST.
 
 ```yaml
@@ -376,7 +376,7 @@ timeoutMs: 10000
 - **Why:** Complements NetBird for the Tailscale mesh you already use.
 - **API:** REST at `https://api.tailscale.com/api/v2` with Bearer token (admin console → Settings → Keys).
 - **Auth:** `apiToken` (no baseUrl needed — fixed).
-- **Tools:** `tailscale_list_instances`, `tailscale_api`.
+- **Tools:** `tailscale_api`.
 - **Transport:** REST.
 
 ```yaml
@@ -392,7 +392,7 @@ timeoutMs: 30000
 - **What:** Self-hosted Tailscale control server: users, nodes, routes, API keys.
 - **API:** REST at `/api/v1` with Bearer `ApiKey` (created via CLI `headscale apikeys create`).
 - **Auth:** `baseUrl`, `apiToken`.
-- **Tools:** `headscale_list_instances`, `headscale_api`.
+- **Tools:** `headscale_api`.
 - **Transport:** REST.
 
 ```yaml
@@ -410,7 +410,7 @@ timeoutMs: 30000
 - **Why:** "Add a device to the VPN" becomes one AI call.
 - **API:** REST at `/api` with session password (`POST /api/session`).
 - **Auth:** `baseUrl`, `password`.
-- **Tools:** `wgeasy_list_instances`, `wgeasy_api`.
+- **Tools:** `wgeasy_api`.
 - **Transport:** REST (session handshake).
 
 ```yaml
@@ -428,7 +428,7 @@ timeoutMs: 10000
 - **Why:** For routers that are not MikroTik (OpenWrt on generic hardware).
 - **API:** `ubus` over JSON-RPC at `/ubus` with session token login, or LuCI RPC.
 - **Auth:** `baseUrl`, `username`, `password`.
-- **Tools:** `openwrt_list_instances`, `openwrt_api`.
+- **Tools:** `openwrt_api`.
 - **Transport:** Special — session-based JSON-RPC (similar shape to the existing MikroTik binary-API client, but HTTP).
 
 ```yaml
@@ -449,7 +449,7 @@ timeoutMs: 10000
 - **Why:** Storage is the other half of the homelab after virtualization (Proxmox).
 - **API:** WebSocket at `/websocket` or REST at `/api/v2.0` with `Authorization: Bearer <api-key>` (Credentials → API Keys).
 - **Auth:** `baseUrl`, `apiKey`.
-- **Tools:** `truenas_list_instances`, `truenas_api`.
+- **Tools:** `truenas_api`.
 - **Transport:** REST for reads (jobs/pools/datasets); WebSocket only if you want live job progress — REST is enough for v1.
 
 ```yaml
@@ -468,7 +468,7 @@ timeoutMs: 60000
 - **Why:** Complements the existing Proxmox module: answer "when did this VM last back up?".
 - **API:** REST at `/api2/json` with API token (`user@pbs!token` + secret).
 - **Auth:** `baseUrl`, `tokenId`, `secret`.
-- **Tools:** `pbs_list_instances`, `pbs_api`.
+- **Tools:** `pbs_api`.
 - **Transport:** REST.
 
 ```yaml
@@ -488,7 +488,7 @@ timeoutMs: 60000
 - **Why:** The "other" hypervisor if it ever enters the homelab.
 - **API:** REST at `/rest/v0` with token, or XO API via WebSocket.
 - **Auth:** `baseUrl`, `token`.
-- **Tools:** `xoa_list_instances`, `xoa_api`.
+- **Tools:** `xoa_api`.
 - **Transport:** REST (v0 REST API is token-based and straightforward).
 
 ```yaml
@@ -506,7 +506,7 @@ timeoutMs: 30000
 - **Why:** Self-hosted S3 — backup targets for the other modules.
 - **API:** S3 API (AWS SigV4 signing) or MinIO Admin API (`mc admin` endpoints).
 - **Auth:** `baseUrl`, `accessKey`, `secretKey`, optional `region`.
-- **Tools:** `minio_list_instances`, `minio_api` (+ curated `minio_ls_buckets`, `minio_usage`).
+- **Tools:** `minio_api` (+ curated `minio_ls_buckets`, `minio_usage`).
 - **Transport:** Special — AWS SigV4 request signing (small pure-Go helper, no SDK needed).
 
 ```yaml
@@ -526,7 +526,7 @@ timeoutMs: 30000
 - **Why:** Common NAS that is not TrueNAS; DSM Web API covers everything.
 - **API:** DSM Web API at `/webapi/entry.cgi` — session login (`api=SYNO.API.Auth`) then SID cookie/token.
 - **Auth:** `baseUrl`, `username`, `password` (+ optional `otp`).
-- **Tools:** `synology_list_instances`, `synology_api`.
+- **Tools:** `synology_api`.
 - **Transport:** REST (session handshake like NPM/Pi-hole).
 
 ```yaml
@@ -548,7 +548,7 @@ timeoutMs: 30000
 - **Auth:** **Key or password.** If `privateKeyPath` is set → key auth; otherwise `password` is used (password auth should stay enabled on the target `sshd` for those instances).
   - Key mode: `host`, `port`, `user`, `privateKeyPath` (key stays local; optional `passphrase` for encrypted keys, optional `hostKeyFingerprint` to pin the host key).
   - Password mode: `host`, `port`, `user`, `password`.
-- **Tools:** `ssh_list_instances`, `ssh_exec` (allowlist-enforced), `ssh_read_file`, plus SFTP tools (`ssh_ls`, `ssh_get`, `ssh_put`) on the same connection.
+- **Tools:** `ssh_exec` (allowlist-enforced), `ssh_read_file`, plus SFTP tools (`ssh_ls`, `ssh_get`, `ssh_put`) on the same connection.
 - **Network devices:** optional `deviceType` (`linux` default, `cisco_ios`, `juniper_junos`, `huawei_vrp`, `fortinet`, …) switches to an interactive shell with prompt detection and paging disabled — see `cisco` (75).
 - **Transport:** Special — SSH client. Allowlist patterns must be exact-prefix matched; audit every command line.
 - **Key YAML:**
@@ -594,7 +594,7 @@ timeoutMs: 30000
 - **What:** Droplets, firewalls, load balancers, DNS, snapshots.
 - **API:** REST at `https://api.digitalocean.com/v2` with Bearer token.
 - **Auth:** `apiToken`.
-- **Tools:** `do_list_instances`, `do_api`.
+- **Tools:** `do_api`.
 - **Transport:** REST.
 
 ```yaml
@@ -610,7 +610,7 @@ timeoutMs: 30000
 - **What:** Instances, firewall, DNS, snapshots, Kubernetes (VKE).
 - **API:** REST at `https://api.vultr.com/v2` with Bearer token.
 - **Auth:** `apiToken`.
-- **Tools:** `vultr_list_instances`, `vultr_api`.
+- **Tools:** `vultr_api`.
 - **Transport:** REST.
 
 ```yaml
@@ -626,7 +626,7 @@ timeoutMs: 30000
 - **What:** Linodes, NodeBalancers, DNS, volumes, LKE.
 - **API:** REST at `https://api.linode.com/v4` with Bearer token.
 - **Auth:** `apiToken`.
-- **Tools:** `linode_list_instances`, `linode_api`.
+- **Tools:** `linode_api`.
 - **Transport:** REST.
 
 ```yaml
@@ -642,7 +642,7 @@ timeoutMs: 30000
 - **What:** EC2, Route53, S3, IAM read-only — the big three for infra Q&A.
 - **API:** SigV4-signed REST per service; scoped IAM user or role.
 - **Auth:** `accessKey`, `secretKey`, `region` (+ optional `sessionToken`).
-- **Tools:** `aws_list_instances`, `aws_api` (+ curated `aws_ec2_ls`, `aws_route53_ls`).
+- **Tools:** `aws_api` (+ curated `aws_ec2_ls`, `aws_route53_ls`).
 - **Transport:** Special — SigV4 signing helper shared with the MinIO module.
 
 ```yaml
@@ -660,7 +660,7 @@ timeoutMs: 30000
 - **What:** VPS, dedicated servers, IP failover, DNS, domains (huge API surface).
 - **API:** REST at `https://eu.api.ovh.com/1.0` with OVH signature (method+url+body+timestamp+appSecret).
 - **Auth:** `endpoint`, `appKey`, `appSecret`, `consumerKey`.
-- **Tools:** `ovh_list_instances`, `ovh_api`.
+- **Tools:** `ovh_api`.
 - **Transport:** Special — OVH request signature (deterministic SHA1/hmac, easy in Go).
 
 ```yaml
@@ -679,7 +679,7 @@ timeoutMs: 30000
 - **What:** VPS instances, snapshots, storage.
 - **API:** REST at `https://api.contabo.com/v1` with OAuth2 client-credentials token (auto-refresh).
 - **Auth:** `clientId`, `clientSecret`, `apiUser`, `apiVersion` header.
-- **Tools:** `contabo_list_instances`, `contabo_api`.
+- **Tools:** `contabo_api`.
 - **Transport:** REST (OAuth2 client-credentials flow with token caching).
 
 ```yaml
@@ -697,7 +697,7 @@ timeoutMs: 30000
 - **What:** Instances, K8s (Kapsule), DNS, storage, serverless.
 - **API:** REST at `https://api.scaleway.com` with `X-Auth-Token`.
 - **Auth:** `secretKey` (+ optional `organizationId`).
-- **Tools:** `scaleway_list_instances`, `scaleway_api`.
+- **Tools:** `scaleway_api`.
 - **Transport:** REST.
 
 ```yaml
@@ -717,7 +717,7 @@ timeoutMs: 30000
 - **Why:** "Why was the NAS slow last night?" in one place. Official MCP server exists as reference for tool design.
 - **API:** REST at `/api` with a Service Account token (Viewer role enough for reads).
 - **Auth:** `baseUrl`, `apiToken`.
-- **Tools:** `grafana_list_instances`, `grafana_api` (+ curated `grafana_query_prom`, `grafana_query_loki`, `grafana_alerts`).
+- **Tools:** `grafana_api` (+ curated `grafana_query_prom`, `grafana_query_loki`, `grafana_alerts`).
 - **Transport:** REST.
 
 ```yaml
@@ -735,7 +735,7 @@ timeoutMs: 30000
 - **Why:** Direct metrics access without Grafana in the path; pairs with alertmanager.
 - **API:** REST at `/api/v1` — usually no auth; if behind a proxy, basic/bearer.
 - **Auth:** `baseUrl` (+ optional `username`/`password` or `token`).
-- **Tools:** `prom_list_instances`, `prom_api` (+ curated `prom_query`, `prom_series`).
+- **Tools:** `prom_api` (+ curated `prom_query`, `prom_series`).
 - **Transport:** REST.
 
 ```yaml
@@ -752,7 +752,7 @@ timeoutMs: 30000
 - **Why:** Log triage from the AI without opening Grafana.
 - **API:** REST at `/loki/api/v1` (`query_range`, `labels`, `series`).
 - **Auth:** `baseUrl` (+ optional auth like Prometheus).
-- **Tools:** `loki_list_instances`, `loki_api` (+ curated `loki_query`).
+- **Tools:** `loki_api` (+ curated `loki_query`).
 - **Transport:** REST.
 
 ```yaml
@@ -769,7 +769,7 @@ timeoutMs: 30000
 - **Why:** "Mute this alert for 2h" without the UI; completes the Prometheus pair.
 - **API:** REST v2 at `/api/v2`.
 - **Auth:** `baseUrl` (+ optional auth).
-- **Tools:** `am_list_instances`, `am_api` (+ curated `am_alerts`, `am_silence`).
+- **Tools:** `am_api` (+ curated `am_alerts`, `am_silence`).
 - **Transport:** REST.
 
 ```yaml
@@ -786,7 +786,7 @@ timeoutMs: 30000
 - **Why:** The de-facto homelab uptime tracker.
 - **API:** v1: REST+Socket.IO; **v2 (2026): Socket.IO-first**. Read-only first.
 - **Auth:** `baseUrl`, `username`, `password` (or JWT for 2FA accounts).
-- **Tools:** `kuma_list_instances`, `kuma_status`, `kuma_api`.
+- **Tools:** `kuma_status`, `kuma_api`.
 - **Transport:** Special — Socket.IO client (a Go socket.io lib or hand-rolled engine.io frames; keep v2-only to avoid dual-protocol work).
 
 ```yaml
@@ -805,7 +805,7 @@ timeoutMs: 30000
 - **Why:** If monitoring came from Zabbix instead of Prometheus stack.
 - **API:** JSON-RPC at `/api_jsonrpc.php` with `Authorization: Bearer <token>` (API token or user.login).
 - **Auth:** `baseUrl`, `apiToken` (or username/password).
-- **Tools:** `zabbix_list_instances`, `zabbix_api`.
+- **Tools:** `zabbix_api`.
 - **Transport:** REST (JSON-RPC envelope; easy mapping in the `_api` tool).
 
 ```yaml
@@ -825,7 +825,7 @@ timeoutMs: 30000
 - **Why:** The AI can pull a one-off DB credential or issue a cert without you copying secrets.
 - **API:** REST at `/v1` with `X-Vault-Token`.
 - **Auth:** `baseUrl`, `token`.
-- **Tools:** `vault_list_instances`, `vault_api` (+ curated `vault_read`, `vault_write`, `vault_issue_pki`).
+- **Tools:** `vault_api` (+ curated `vault_read`, `vault_write`, `vault_issue_pki`).
 - **Transport:** REST.
 
 ```yaml
@@ -843,7 +843,7 @@ timeoutMs: 30000
 - **Why:** SSO partner for the reverse-proxy modules (forward-auth wiring).
 - **API:** REST at `/api/v3` with Bearer token (token created per user/service-account).
 - **Auth:** `baseUrl`, `apiToken`.
-- **Tools:** `authentik_list_instances`, `authentik_api`.
+- **Tools:** `authentik_api`.
 - **Transport:** REST.
 
 ```yaml
@@ -859,7 +859,7 @@ timeoutMs: 30000
 
 - **What:** Realms, clients, users, roles, groups (Admin REST).
 - **Auth:** `baseUrl`, realm admin credentials or a service-account client (client-credentials OAuth2, token cached).
-- **Tools:** `keycloak_list_instances`, `keycloak_api`.
+- **Tools:** `keycloak_api`.
 - **Transport:** REST (OAuth2 flow shared with Contabo).
 
 ```yaml
@@ -879,7 +879,7 @@ timeoutMs: 30000
 - **Why:** "Which IPs got banned today and why?" — network security visibility next to OPNsense.
 - **API:** REST at `/v1` with a machine/token key (`cscli lapi key add`).
 - **Auth:** `baseUrl`, `apiKey`.
-- **Tools:** `crowdsec_list_instances`, `crowdsec_api`.
+- **Tools:** `crowdsec_api`.
 - **Transport:** REST.
 
 ```yaml
@@ -897,7 +897,7 @@ timeoutMs: 10000
 - **Why:** Host security posture readout from the AI.
 - **API:** REST at Wazuh server `:55000` with basic auth (WUI/API user).
 - **Auth:** `baseUrl`, `username`, `password`.
-- **Tools:** `wazuh_list_instances`, `wazuh_api`.
+- **Tools:** `wazuh_api`.
 - **Transport:** REST.
 
 ```yaml
@@ -919,7 +919,7 @@ timeoutMs: 30000
 - **Why:** You already publish argo-mcp and neo-mirror to GHCR; this module closes the loop with GitLab/Gitea modules.
 - **API:** REST at `https://api.github.com` with `Authorization: Bearer <PAT>` (+ `Accept: application/vnd.github+json`).
 - **Auth:** `apiToken` (fine-grained PAT, read-only first) — no baseUrl needed.
-- **Tools:** `github_list_instances`, `github_api`.
+- **Tools:** `github_api`.
 - **Transport:** REST.
 
 ```yaml
@@ -936,7 +936,7 @@ timeoutMs: 30000
 - **Why:** The automation hub — AI can start a workflow and read its result.
 - **API:** REST at `/api/v1` with `X-N8N-API-KEY` (Settings → API).
 - **Auth:** `baseUrl`, `apiKey`.
-- **Tools:** `n8n_list_instances`, `n8n_api` (+ curated `n8n_run_workflow`).
+- **Tools:** `n8n_api` (+ curated `n8n_run_workflow`).
 - **Transport:** REST.
 
 ```yaml
@@ -954,7 +954,7 @@ timeoutMs: 30000
 - **Why:** The smart-home leg of the homelab; Long-Lived Token makes it trivial.
 - **API:** REST at `/api` with `Authorization: Bearer <token>` (Profile → Long-Lived Access Tokens). WebSocket API exists for richer eventing later.
 - **Auth:** `baseUrl`, `apiToken`.
-- **Tools:** `hass_list_instances`, `hass_api` (+ curated `hass_states`, `hass_call_service`).
+- **Tools:** `hass_api` (+ curated `hass_states`, `hass_call_service`).
 - **Transport:** REST (WebSocket optional later).
 
 ```yaml
@@ -979,7 +979,7 @@ timeoutMs: 30000
 - **Auth (YAML):**
   - Account mode: `baseUrl` (e.g. `https://example.com:2083`), `username`, `apiToken`.
   - WHM mode: `baseUrl` (e.g. `https://host.example.com:2087`), `username` (`root` or reseller), `apiToken` or `accessHash`.
-- **Tools:** `cpanel_list_instances`, `cpanel_api` (+ curated `cpanel_dbs`, `cpanel_dns`, `cpanel_cron`, `cpanel_ssl`).
+- **Tools:** `cpanel_api` (+ curated `cpanel_dbs`, `cpanel_dns`, `cpanel_cron`, `cpanel_ssl`).
 - **Transport:** REST (JSON; UAPI `execute/` paths, WHM `json-api/` paths — one client, two prefixes).
 - **Account-mode YAML:**
 
@@ -1016,7 +1016,7 @@ timeoutMs: 30000
 - **Why:** Highest value per line of code: dozens of small services (internal tools, webhooks, lesser-known SaaS) get covered by YAML alone.
 - **API:** Whatever the target exposes; the gateway forwards `method`, `path`, `query`, `body`.
 - **Auth:** `baseUrl`, `headers` map (e.g. `Authorization`, `X-API-Key`), optional `basicAuth`, optional `allowedMethods` / `allowedPathPrefixes`.
-- **Tools:** `http_list_instances`, `http_api`.
+- **Tools:** `http_api`.
 - **Transport:** REST (reuses `internal/upstream` as-is).
 
 ```yaml
@@ -1043,7 +1043,7 @@ timeoutMs: 30000
 - **Why:** Manage panel users and quotas from chat instead of the web UI.
 - **API:** `POST /login` (form `username`, `password`) sets a session cookie; then `/panel/api/inbounds/list`, `/panel/api/inbounds/addClient`, `/panel/api/inbounds/getClientTraffics/{email}`, `/panel/api/inbounds/resetAllClientTraffics/{id}`, `/panel/api/inbounds/onlines`. Prefix with the panel's custom `webBasePath` if set.
 - **Auth:** `baseUrl` (including `webBasePath`), `username`, `password`.
-- **Tools:** `3xui_list_instances`, `3xui_api` (+ curated `3xui_clients`, `3xui_add_client`, `3xui_traffic`).
+- **Tools:** `3xui_api` (+ curated `3xui_clients`, `3xui_add_client`, `3xui_traffic`).
 - **Transport:** REST (session-cookie login; re-login on 401/redirect to login page).
 
 ```yaml
@@ -1062,7 +1062,7 @@ timeoutMs: 30000
 - **Why:** Marzban-family panels (Marzban, PasarGuard, Marzneshin) share most of the API — one module with a `flavor` switch covers all three.
 - **API:** `POST /api/admin/token` (form `username`, `password`) returns a JWT; then `/api/users`, `/api/user/{username}`, `/api/nodes`, `/api/system`, `/api/inbounds`.
 - **Auth:** `baseUrl`, `username`, `password`, optional `flavor: marzban|pasarguard|marzneshin`.
-- **Tools:** `marzban_list_instances`, `marzban_api` (+ curated `marzban_users`, `marzban_user_usage`).
+- **Tools:** `marzban_api` (+ curated `marzban_users`, `marzban_user_usage`).
 - **Transport:** REST (JWT login + auto refresh on 401).
 
 ```yaml
@@ -1081,7 +1081,7 @@ timeoutMs: 30000
 - **What:** Users, nodes, hosts, inbounds, subscription settings, bandwidth stats.
 - **API:** REST under `/api` with `Authorization: Bearer <api-token>` (generated in panel settings).
 - **Auth:** `baseUrl`, `apiToken`.
-- **Tools:** `remnawave_list_instances`, `remnawave_api`.
+- **Tools:** `remnawave_api`.
 - **Transport:** REST.
 
 ```yaml
@@ -1098,7 +1098,7 @@ timeoutMs: 30000
 - **What:** Users, usage, expiry, admin info, server status (Hiddify Manager API v2).
 - **API:** REST under `/<admin_proxy_path>/api/v2/admin/...` with header `Hiddify-API-Key: <admin-uuid>`.
 - **Auth:** `baseUrl` (including the admin proxy path), `apiKey`.
-- **Tools:** `hiddify_list_instances`, `hiddify_api`.
+- **Tools:** `hiddify_api`.
 - **Transport:** REST.
 
 ```yaml
@@ -1115,7 +1115,7 @@ timeoutMs: 30000
 - **What:** sing-box panel (same author as 3x-ui): inbounds, clients, traffic.
 - **API:** REST with session login (similar shape to 3x-ui); verify endpoints against the installed version before pinning tools.
 - **Auth:** `baseUrl`, `username`, `password`.
-- **Tools:** `sui_list_instances`, `sui_api`.
+- **Tools:** `sui_api`.
 - **Transport:** REST (session-cookie login, shared helper with 3x-ui).
 
 ```yaml
@@ -1134,7 +1134,7 @@ timeoutMs: 30000
 - **Why:** Works on bare Xray installs and on nodes behind any panel.
 - **API:** gRPC on the `api` inbound (e.g. `127.0.0.1:10085`): `HandlerService` (`AlterInbound` with add/remove user ops) and `StatsService` (`QueryStats`, `GetStats`). Go types come from `github.com/xtls/xray-core/app/proxyman/command` and `app/stats/command`.
 - **Auth:** `address` only (bind the API inbound to localhost or a private network).
-- **Tools:** `xray_list_instances`, `xray_stats`, `xray_add_user`, `xray_remove_user`.
+- **Tools:** `xray_stats`, `xray_add_user`, `xray_remove_user`.
 - **Transport:** Special — gRPC (already in `go.mod`).
 
 ```yaml
@@ -1150,7 +1150,7 @@ timeoutMs: 10000
 - **What:** Outline VPN servers: access keys (create, rename, delete, data limit), transfer metrics, server info.
 - **API:** Management API at the secret `apiUrl` (e.g. `https://203.0.113.50:12345/<secret>`): `/access-keys`, `/metrics/transfer`, `/server`. The server uses a self-signed cert identified by `certSha256`.
 - **Auth:** `apiUrl` (contains the secret), `certSha256` (pin the cert instead of `tlsInsecure`).
-- **Tools:** `outline_list_instances`, `outline_api`.
+- **Tools:** `outline_api`.
 - **Transport:** REST (with cert pinning).
 
 ```yaml
@@ -1170,7 +1170,7 @@ timeoutMs: 30000
 - **Why:** Also doubles as a notification channel for every other module (alerts, deploy results).
 - **API:** `https://api.telegram.org/bot<token>/<method>` (`sendMessage`, `sendDocument`, `getUpdates`, `getChat`, `banChatMember`, …).
 - **Auth:** `botToken`, optional `baseUrl` override. **Bale** is Bot-API compatible at `https://tapi.bale.ai/bot<token>/` — same module, different `baseUrl`. **Eitaa** uses Eitaayar (`https://eitaayar.ir/api/<token>/sendMessage`) — small subset, can be a `flavor`.
-- **Tools:** `telegram_list_instances`, `telegram_api` (+ curated `telegram_send`, `telegram_updates`).
+- **Tools:** `telegram_api` (+ curated `telegram_send`, `telegram_updates`).
 - **Transport:** REST.
 
 ```yaml
@@ -1189,7 +1189,7 @@ timeoutMs: 30000
 - **Why:** Reaches what bots can't (channels you're only a member of, history search).
 - **API:** MTProto via `github.com/gotd/td`. `apiId` / `apiHash` from my.telegram.org. First login needs a phone code — do it once out-of-band with a small CLI that writes the session file; the module only loads the session.
 - **Auth:** `apiId`, `apiHash`, `sessionFile` (stays local, git-ignored).
-- **Tools:** `tguser_list_instances`, `tguser_dialogs`, `tguser_history`, `tguser_search`, `tguser_send`, `tguser_download`.
+- **Tools:** `tguser_dialogs`, `tguser_history`, `tguser_search`, `tguser_send`, `tguser_download`.
 - **Transport:** Special — MTProto client with a persistent connection.
 
 ```yaml
@@ -1207,7 +1207,7 @@ timeoutMs: 60000
 - **What:** Search posts, user timelines, post/reply, DMs, lists (X / Twitter API v2).
 - **API:** `https://api.x.com/2` — app-only Bearer token for reads; OAuth 2.0 user context (PKCE, refresh token) for posting and DMs. Available endpoints depend on the account's API tier.
 - **Auth:** `bearerToken` and/or `clientId`, `clientSecret`, `refreshToken`.
-- **Tools:** `x_list_instances`, `x_api` (+ curated `x_search`, `x_post`).
+- **Tools:** `x_api` (+ curated `x_search`, `x_post`).
 - **Transport:** REST (OAuth2 refresh helper).
 
 ```yaml
@@ -1226,7 +1226,7 @@ timeoutMs: 30000
 - **What:** Media list, publish posts/reels/stories, comments, insights, DMs (business/creator accounts).
 - **API:** Instagram Graph API at `https://graph.facebook.com/<version>/<ig-user-id>/...` (Facebook-login flavor) or `https://graph.instagram.com` (Instagram-login flavor). Long-lived tokens last ~60 days and must be refreshed.
 - **Auth:** `accessToken`, `igUserId`, optional `flavor`.
-- **Tools:** `instagram_list_instances`, `instagram_api` (+ curated `instagram_media`, `instagram_insights`).
+- **Tools:** `instagram_api` (+ curated `instagram_media`, `instagram_insights`).
 - **Transport:** REST (token refresh before expiry).
 
 ```yaml
@@ -1243,7 +1243,7 @@ timeoutMs: 30000
 - **What:** Channel/video/playlist metadata, search, comments, analytics; uploads and edits with OAuth.
 - **API:** Data API v3 at `https://www.googleapis.com/youtube/v3` — `key=` for public reads, OAuth (refresh token) for channel writes. Quota is 10,000 units/day by default (search = 100 units). Optional companion: a `yt-dlp` tool for metadata/download.
 - **Auth:** `apiKey` and/or `clientId`, `clientSecret`, `refreshToken`.
-- **Tools:** `youtube_list_instances`, `youtube_api` (+ curated `youtube_search`, `youtube_video`).
+- **Tools:** `youtube_api` (+ curated `youtube_search`, `youtube_video`).
 - **Transport:** REST (Google OAuth refresh helper, shared with Google Workspace).
 
 ```yaml
@@ -1262,7 +1262,7 @@ timeoutMs: 30000
 - **What:** Send template/text/media messages, read message status, manage templates (WhatsApp Business Cloud API).
 - **API:** `https://graph.facebook.com/<version>/<phone-number-id>/messages` with `Authorization: Bearer <token>`.
 - **Auth:** `accessToken`, `phoneNumberId`, `wabaId`.
-- **Tools:** `whatsapp_list_instances`, `whatsapp_api` (+ curated `whatsapp_send`).
+- **Tools:** `whatsapp_api` (+ curated `whatsapp_send`).
 - **Transport:** REST.
 
 ```yaml
@@ -1280,7 +1280,7 @@ timeoutMs: 30000
 - **What:** Guilds, channels, messages, roles, members, webhooks.
 - **API:** `https://discord.com/api/v10` with `Authorization: Bot <token>`.
 - **Auth:** `botToken`.
-- **Tools:** `discord_list_instances`, `discord_api` (+ curated `discord_send`).
+- **Tools:** `discord_api` (+ curated `discord_send`).
 - **Transport:** REST (respect per-route rate-limit headers).
 
 ```yaml
@@ -1296,7 +1296,7 @@ timeoutMs: 30000
 - **What:** Channels, messages, threads, users, files.
 - **API:** `https://slack.com/api/<method>` with `Authorization: Bearer xoxb-…` (bot) or `xoxp-…` (user).
 - **Auth:** `token`.
-- **Tools:** `slack_list_instances`, `slack_api` (+ curated `slack_send`, `slack_history`).
+- **Tools:** `slack_api` (+ curated `slack_send`, `slack_history`).
 - **Transport:** REST.
 
 ```yaml
@@ -1312,7 +1312,7 @@ timeoutMs: 30000
 - **What:** Teams, channels, posts, users (self-hosted Slack alternative).
 - **API:** `/api/v4` with `Authorization: Bearer <personal-access-token>`.
 - **Auth:** `baseUrl`, `token`.
-- **Tools:** `mattermost_list_instances`, `mattermost_api`.
+- **Tools:** `mattermost_api`.
 - **Transport:** REST.
 
 ```yaml
@@ -1329,7 +1329,7 @@ timeoutMs: 30000
 - **What:** Subreddit listings, search, post/comment, inbox.
 - **API:** OAuth2 at `https://oauth.reddit.com` (script app: client id/secret + username/password grant). A descriptive `User-Agent` is required.
 - **Auth:** `clientId`, `clientSecret`, `username`, `password`, `userAgent`.
-- **Tools:** `reddit_list_instances`, `reddit_api`.
+- **Tools:** `reddit_api`.
 - **Transport:** REST (OAuth2 password grant + token cache).
 
 ```yaml
@@ -1349,7 +1349,7 @@ timeoutMs: 30000
 - **What:** Timelines, post/boost/reply, notifications, search (any Mastodon-compatible instance).
 - **API:** `/api/v1` and `/api/v2` with `Authorization: Bearer <access-token>` (Preferences → Development → New application).
 - **Auth:** `baseUrl`, `accessToken`.
-- **Tools:** `mastodon_list_instances`, `mastodon_api`.
+- **Tools:** `mastodon_api`.
 - **Transport:** REST.
 
 ```yaml
@@ -1366,7 +1366,7 @@ timeoutMs: 30000
 - **What:** Feed, post, reply, search, follows (AT Protocol).
 - **API:** XRPC at `https://bsky.social/xrpc/` — `com.atproto.server.createSession` with handle + **app password** returns `accessJwt`/`refreshJwt`; then `app.bsky.feed.*`, `com.atproto.repo.createRecord`.
 - **Auth:** `service` (PDS URL), `handle`, `appPassword`.
-- **Tools:** `bluesky_list_instances`, `bluesky_api`.
+- **Tools:** `bluesky_api`.
 - **Transport:** REST (session + refresh JWT).
 
 ```yaml
@@ -1386,7 +1386,7 @@ timeoutMs: 30000
 - **What:** List, upload, download, delete, rename, mkdir on FTP / FTPS servers (shared hosting, legacy appliances, cameras).
 - **API:** FTP protocol via `github.com/jlaffaye/ftp`. Explicit TLS (`AUTH TLS`) or implicit FTPS on 990.
 - **Auth:** `host`, `port`, `user`, `password`, `tls: none|explicit|implicit`, optional `tlsInsecure`, optional `rootDir` jail.
-- **Tools:** `ftp_list_instances`, `ftp_ls`, `ftp_get`, `ftp_put`, `ftp_rm`, `ftp_mv`.
+- **Tools:** `ftp_ls`, `ftp_get`, `ftp_put`, `ftp_rm`, `ftp_mv`.
 - **Transport:** Special — FTP control + passive data connections. Cap transfer size; return small files inline, larger ones as a path on the gateway volume.
 - **Note:** SFTP is covered by the `ssh` module (29) — same host/user/key-or-password config.
 
@@ -1408,7 +1408,7 @@ timeoutMs: 30000
 - **What:** Files over WebDAV; with `flavor: nextcloud` also OCS API (shares, users, apps).
 - **API:** WebDAV `PROPFIND`/`GET`/`PUT`/`MOVE`/`DELETE` (Nextcloud: `/remote.php/dav/files/<user>/`); OCS at `/ocs/v2.php/...` with header `OCS-APIRequest: true`.
 - **Auth:** `baseUrl`, `username`, `password` (Nextcloud app password).
-- **Tools:** `webdav_list_instances`, `webdav_ls`, `webdav_get`, `webdav_put`, `webdav_api`.
+- **Tools:** `webdav_ls`, `webdav_get`, `webdav_put`, `webdav_api`.
 - **Transport:** REST + WebDAV verbs (the generic client must allow custom methods).
 
 ```yaml
@@ -1427,7 +1427,7 @@ timeoutMs: 60000
 - **What:** One module, 70+ storage backends (Google Drive, OneDrive, S3, Mega, B2, SFTP, …) via `rclone rcd`.
 - **API:** rclone remote-control API: `POST /operations/list`, `/operations/copyfile`, `/sync/copy`, `/core/stats`, `/job/status`, `/config/listremotes`.
 - **Auth:** `baseUrl`, `username`, `password` (`--rc-user`/`--rc-pass`).
-- **Tools:** `rclone_list_instances`, `rclone_api` (+ curated `rclone_ls`, `rclone_copy`).
+- **Tools:** `rclone_api` (+ curated `rclone_ls`, `rclone_copy`).
 - **Transport:** REST (JSON POST).
 
 ```yaml
@@ -1449,7 +1449,7 @@ timeoutMs: 60000
   - **CLI over SSH:** reuse the `ssh` module (29) with `deviceType: cisco_ios` — handles enable mode, prompt detection, and `terminal length 0` paging. The same switch covers `juniper_junos`, `huawei_vrp`, `mikrotik_routeros` (CLI), `fortinet`, etc. (netmiko-style).
   - **RESTCONF (IOS-XE 16.x+):** `https://<host>/restconf/data/...` with basic auth and `Accept: application/yang-data+json`.
 - **Auth:** SSH: `host`, `port`, `user`, `password` or `privateKeyPath`, optional `enablePassword`. RESTCONF: `baseUrl`, `username`, `password`.
-- **Tools:** `cisco_list_instances`, `cisco_show` (allowlisted CLI), `cisco_restconf`.
+- **Tools:** `cisco_show` (allowlisted CLI), `cisco_restconf`.
 - **Transport:** SSH interactive shell (special) or REST.
 
 ```yaml
@@ -1473,7 +1473,7 @@ timeoutMs: 30000
 - **What:** Cisco Meraki cloud: organizations, networks, devices, clients, uplink status, firewall rules.
 - **API:** `https://api.meraki.com/api/v1` with `Authorization: Bearer <api-key>`.
 - **Auth:** `apiKey`.
-- **Tools:** `meraki_list_instances`, `meraki_api`.
+- **Tools:** `meraki_api`.
 - **Transport:** REST (honor `Retry-After` on 429).
 
 ```yaml
@@ -1489,7 +1489,7 @@ timeoutMs: 30000
 - **What:** Firewall policies, addresses, VPN tunnels, interfaces, sessions, system status.
 - **API:** `https://<host>/api/v2/cmdb/...` (config) and `/api/v2/monitor/...` (live state) with `Authorization: Bearer <api-key>` from a REST API admin (trusted hosts restricted).
 - **Auth:** `baseUrl`, `apiKey`, optional `vdom`.
-- **Tools:** `fortigate_list_instances`, `fortigate_api`.
+- **Tools:** `fortigate_api`.
 - **Transport:** REST.
 
 ```yaml
@@ -1508,7 +1508,7 @@ timeoutMs: 30000
 - **What:** Junos routers/switches/SRX: interfaces, routes, BGP, config diff.
 - **API:** NETCONF over SSH (port 830, `<get-interface-information/>` RPCs), or the Junos REST API (`/rpc/<rpc-name>`, ports 3000/3443) with basic auth. CLI is also available through `ssh` + `deviceType: juniper_junos`.
 - **Auth:** `host`, `port`, `user`, `password` or `privateKeyPath`.
-- **Tools:** `juniper_list_instances`, `juniper_rpc`.
+- **Tools:** `juniper_rpc`.
 - **Transport:** Special — NETCONF (XML over SSH), or REST.
 
 ```yaml
@@ -1527,7 +1527,7 @@ timeoutMs: 30000
 - **What:** Read OIDs from any SNMP device — bandwidth counters, uptime, interface status, CPU, printer toner, UPS battery.
 - **API:** SNMP v2c (community) or v3 (user + auth/priv) via `github.com/gosnmp/gosnmp`; `get`, `walk`, `bulkwalk`.
 - **Auth:** `host`, `port`, `version`, `community` or v3 `user`, `authProtocol`, `authPassword`, `privProtocol`, `privPassword`.
-- **Tools:** `snmp_list_instances`, `snmp_get`, `snmp_walk` (+ named OID presets: `ifTable`, `sysUpTime`, `hrStorage`).
+- **Tools:** `snmp_get`, `snmp_walk` (+ named OID presets: `ifTable`, `sysUpTime`, `hrStorage`).
 - **Transport:** Special — UDP/161.
 
 ```yaml
@@ -1552,7 +1552,7 @@ timeoutMs: 5000
 - **What:** Domains, subdomains, email accounts, databases, DNS, SSL, backups (user/reseller/admin level).
 - **API:** Legacy `CMD_API_*` endpoints (form-encoded) and the newer JSON API under `/api/...`, both on port 2222 with basic auth using a **login key** (not the main password).
 - **Auth:** `baseUrl`, `username`, `loginKey`.
-- **Tools:** `directadmin_list_instances`, `directadmin_api`.
+- **Tools:** `directadmin_api`.
 - **Transport:** REST.
 
 ```yaml
@@ -1570,7 +1570,7 @@ timeoutMs: 30000
 - **What:** Domains, subscriptions, databases, mail, DNS, CLI-equivalent calls.
 - **API:** REST `/api/v2` on port 8443 with `X-API-Key` (created with `plesk bin secret_key -c`) or basic auth. `/api/v2/cli/<command>/call` exposes Plesk CLI utilities.
 - **Auth:** `baseUrl`, `apiKey`.
-- **Tools:** `plesk_list_instances`, `plesk_api`.
+- **Tools:** `plesk_api`.
 - **Transport:** REST.
 
 ```yaml
@@ -1587,7 +1587,7 @@ timeoutMs: 30000
 - **What:** Sites, databases, FTP accounts, SSL, cron, system stats (aaPanel / BT panel).
 - **API:** Form POST with `request_time` and `request_token = md5(request_time + md5(api_sk))`; caller IP must be in the panel's API whitelist.
 - **Auth:** `baseUrl` (panel port, e.g. 7800), `apiKey` (`api_sk`).
-- **Tools:** `aapanel_list_instances`, `aapanel_api`.
+- **Tools:** `aapanel_api`.
 - **Transport:** REST (per-request signature helper).
 
 ```yaml
@@ -1604,7 +1604,7 @@ timeoutMs: 30000
 - **What:** Users, web domains, DNS, mail, databases, cron, backups (HestiaCP / VestaCP family).
 - **API:** `POST /api/` on port 8083 with `hash=<access_key>:<secret_key>`, `cmd=v-list-users`, `arg1…`, `returncode=no` — every Hestia CLI command is callable.
 - **Auth:** `baseUrl`, `accessKey`, `secretKey`.
-- **Tools:** `hestia_list_instances`, `hestia_cmd` (allowlisted `v-*` commands).
+- **Tools:** `hestia_cmd` (allowlisted `v-*` commands).
 - **Transport:** REST (form-encoded).
 
 ```yaml
@@ -1623,7 +1623,7 @@ timeoutMs: 30000
 - **What:** VPS lifecycle (list, create, start/stop/restart, rebuild), plans, IP pools, node stats.
 - **API:** Admin API at `https://<host>:4085/index.php?act=<action>&api=json&apikey=<key>&apipass=<pass>`; enduser API on 4083.
 - **Auth:** `baseUrl`, `apiKey`, `apiPass`.
-- **Tools:** `virtualizor_list_instances`, `virtualizor_api`.
+- **Tools:** `virtualizor_api`.
 - **Transport:** REST (query-string auth).
 
 ```yaml
@@ -1641,7 +1641,7 @@ timeoutMs: 60000
 - **What:** Clients, products/services, invoices, orders, tickets, domains.
 - **API:** `POST /includes/api.php` with `identifier`, `secret`, `action=<GetClients|GetInvoices|…>`, `responsetype=json`. Caller IP must be whitelisted (or use an access key).
 - **Auth:** `baseUrl`, `identifier`, `secret`, optional `accessKey`.
-- **Tools:** `whmcs_list_instances`, `whmcs_api`.
+- **Tools:** `whmcs_api`.
 - **Transport:** REST (form-encoded actions).
 
 ```yaml
@@ -1659,7 +1659,7 @@ timeoutMs: 30000
 - **What:** Domains (list, renew, check), DNS hosts, nameservers.
 - **API:** `https://api.namecheap.com/xml.response?ApiUser=…&ApiKey=…&UserName=…&ClientIp=…&Command=namecheap.domains.getList`. `ClientIp` must be whitelisted. Responses are XML.
 - **Auth:** `apiUser`, `apiKey`, `username`, `clientIp`.
-- **Tools:** `namecheap_list_instances`, `namecheap_api` (XML → JSON in the module).
+- **Tools:** `namecheap_api` (XML → JSON in the module).
 - **Transport:** REST (XML responses).
 
 ```yaml
@@ -1678,7 +1678,7 @@ timeoutMs: 30000
 - **What:** Domains, DNS records, SSL bundle retrieval, pricing.
 - **API:** `https://api.porkbun.com/api/json/v3/...` — every call is `POST` with JSON body containing `apikey` and `secretapikey`.
 - **Auth:** `apiKey`, `secretApiKey`.
-- **Tools:** `porkbun_list_instances`, `porkbun_api`.
+- **Tools:** `porkbun_api`.
 - **Transport:** REST.
 
 ```yaml
@@ -1697,7 +1697,7 @@ timeoutMs: 30000
 - **What:** Run SQL queries, list schemas/tables, explain plans, check slow queries (`pg_stat_statements`), locks, replication lag.
 - **API:** Native protocol via `github.com/jackc/pgx/v5`. Read-only by default: every session runs `SET default_transaction_read_only = on`; `maxRows` caps result size.
 - **Auth:** `dsn` (or `host`, `port`, `user`, `password`, `database`, `sslmode`), `readOnly` (default `true`), `maxRows`.
-- **Tools:** `postgres_list_instances`, `postgres_query`, `postgres_schema`.
+- **Tools:** `postgres_query`, `postgres_schema`.
 - **Transport:** Special — database driver.
 
 ```yaml
@@ -1720,7 +1720,7 @@ timeoutMs: 15000
 - **What:** Same scope as Postgres for MySQL / MariaDB (processlist, slow queries, table sizes).
 - **API:** `github.com/go-sql-driver/mysql`; read-only via `SET SESSION TRANSACTION READ ONLY` plus a read-only DB user.
 - **Auth:** `host`, `port`, `user`, `password`, `database`, `readOnly`, `maxRows`.
-- **Tools:** `mysql_list_instances`, `mysql_query`, `mysql_schema`.
+- **Tools:** `mysql_query`, `mysql_schema`.
 - **Transport:** Special — database driver.
 
 ```yaml
@@ -1742,7 +1742,7 @@ timeoutMs: 15000
 - **What:** `INFO`, key scan, `GET`/`HGETALL`/`TTL`, memory usage, slowlog, pub/sub peek.
 - **API:** `github.com/redis/go-redis/v9` with a command allowlist (no `FLUSH*`, `CONFIG SET`, `KEYS *` on large DBs — use `SCAN`).
 - **Auth:** `address`, `username`, `password`, `db`, optional `tls`, `allowedCommands`.
-- **Tools:** `redis_list_instances`, `redis_cmd`.
+- **Tools:** `redis_cmd`.
 - **Transport:** Special — RESP protocol.
 
 ```yaml
@@ -1761,7 +1761,7 @@ timeoutMs: 5000
 - **What:** List databases/collections, `find`, `aggregate`, `countDocuments`, indexes, server status.
 - **API:** `go.mongodb.org/mongo-driver/v2`; read-only tools only by default.
 - **Auth:** `uri` (`mongodb://` or `mongodb+srv://`), `readOnly`, `maxDocs`.
-- **Tools:** `mongo_list_instances`, `mongo_find`, `mongo_aggregate`, `mongo_schema`.
+- **Tools:** `mongo_find`, `mongo_aggregate`, `mongo_schema`.
 - **Transport:** Special — database driver.
 
 ```yaml
@@ -1781,7 +1781,7 @@ timeoutMs: 15000
 - **What:** Read/search mailboxes (IMAP) and send mail (SMTP) for any provider.
 - **API:** IMAP via `github.com/emersion/go-imap/v2` (`SEARCH`, `FETCH` headers/body, move, flag); SMTP via `net/smtp` with STARTTLS or implicit TLS.
 - **Auth:** `imapHost`, `imapPort`, `smtpHost`, `smtpPort`, `username`, `password` (app password for Gmail/Outlook).
-- **Tools:** `mail_list_instances`, `mail_search`, `mail_read`, `mail_send`.
+- **Tools:** `mail_search`, `mail_read`, `mail_send`.
 - **Transport:** Special — IMAP + SMTP.
 
 ```yaml
@@ -1802,7 +1802,7 @@ timeoutMs: 30000
 - **What:** Domains, mailboxes, aliases, quotas, DKIM, queue, logs.
 - **API:** `/api/v1/get/...`, `/api/v1/add/...`, `/api/v1/edit/...` with `X-API-Key` (read-only or read-write key; IP allowlist in mailcow UI).
 - **Auth:** `baseUrl`, `apiKey`.
-- **Tools:** `mailcow_list_instances`, `mailcow_api`.
+- **Tools:** `mailcow_api`.
 - **Transport:** REST.
 
 ```yaml
@@ -1821,7 +1821,7 @@ timeoutMs: 30000
 - **What:** Torrents (list, add magnet/URL, pause/resume, delete), categories, transfer speeds, limits.
 - **API:** WebUI API v2: `POST /api/v2/auth/login` (form) returns `SID` cookie; then `/api/v2/torrents/info`, `/api/v2/torrents/add`, `/api/v2/transfer/info`.
 - **Auth:** `baseUrl`, `username`, `password`.
-- **Tools:** `qbit_list_instances`, `qbit_api` (+ curated `qbit_add`, `qbit_list`).
+- **Tools:** `qbit_api` (+ curated `qbit_add`, `qbit_list`).
 - **Transport:** REST (session-cookie login).
 
 ```yaml
@@ -1840,7 +1840,7 @@ timeoutMs: 30000
 - **Why:** Pairs directly with `30nama_downloads` — hand the returned links straight to aria2.
 - **API:** JSON-RPC at `/jsonrpc`; secret passed as the first param `"token:<secret>"`; methods `aria2.addUri`, `aria2.tellActive`, `aria2.tellStatus`, `aria2.getGlobalStat`.
 - **Auth:** `baseUrl`, `secret`.
-- **Tools:** `aria2_list_instances`, `aria2_rpc` (+ curated `aria2_add`, `aria2_active`).
+- **Tools:** `aria2_rpc` (+ curated `aria2_add`, `aria2_active`).
 - **Transport:** REST (JSON-RPC envelope).
 
 ```yaml
@@ -1857,7 +1857,7 @@ timeoutMs: 30000
 - **What:** Libraries, items, sessions (now playing), users, scheduled tasks, library scan.
 - **API:** REST with header `Authorization: MediaBrowser Token="<api-key>"` (or `X-Emby-Token`). API key from Dashboard → API Keys. Emby uses the same shape; Plex uses `X-Plex-Token`.
 - **Auth:** `baseUrl`, `apiKey`, optional `flavor: jellyfin|emby|plex`.
-- **Tools:** `jellyfin_list_instances`, `jellyfin_api`.
+- **Tools:** `jellyfin_api`.
 - **Transport:** REST.
 
 ```yaml
@@ -1875,7 +1875,7 @@ timeoutMs: 30000
 - **What:** Sonarr / Radarr / Lidarr / Prowlarr — series/movies, queue, calendar, history, indexers, manual search.
 - **API:** `/api/v3` (Sonarr, Radarr) or `/api/v1` (Prowlarr, Lidarr) with header `X-Api-Key`.
 - **Auth:** `baseUrl`, `apiKey`, `flavor: sonarr|radarr|lidarr|prowlarr`.
-- **Tools:** `arr_list_instances`, `arr_api`.
+- **Tools:** `arr_api`.
 - **Transport:** REST.
 
 ```yaml
@@ -1893,7 +1893,7 @@ timeoutMs: 30000
 - **What:** Photo/video assets, albums, search (incl. smart search), server stats, jobs.
 - **API:** REST under `/api` with header `x-api-key`.
 - **Auth:** `baseUrl`, `apiKey`.
-- **Tools:** `immich_list_instances`, `immich_api`.
+- **Tools:** `immich_api`.
 - **Transport:** REST.
 
 ```yaml
@@ -1912,7 +1912,7 @@ timeoutMs: 30000
 - **What:** Drive (files, search, export), Sheets (read/write ranges), Calendar (events), Gmail (search/read/send).
 - **API:** Drive v3, Sheets v4, Calendar v3, Gmail v1 under `https://www.googleapis.com/`. Auth via OAuth refresh token (personal account) or a service-account JSON key (Workspace, with domain-wide delegation).
 - **Auth:** `clientId`, `clientSecret`, `refreshToken` **or** `serviceAccountFile` + `subject`; `scopes`.
-- **Tools:** `gws_list_instances`, `gws_api` (+ curated `gdrive_search`, `gsheets_read`, `gcal_events`).
+- **Tools:** `gws_api` (+ curated `gdrive_search`, `gsheets_read`, `gcal_events`).
 - **Transport:** REST (Google OAuth helper, shared with YouTube).
 
 ```yaml
@@ -1933,7 +1933,7 @@ timeoutMs: 30000
 - **What:** Search, pages, databases (query/create/update), blocks.
 - **API:** `https://api.notion.com/v1` with `Authorization: Bearer <integration-secret>` and a pinned `Notion-Version` header. Pages must be shared with the integration.
 - **Auth:** `token`, `notionVersion`.
-- **Tools:** `notion_list_instances`, `notion_api` (+ curated `notion_search`, `notion_query_db`).
+- **Tools:** `notion_api` (+ curated `notion_search`, `notion_query_db`).
 - **Transport:** REST.
 
 ```yaml
@@ -1951,7 +1951,7 @@ timeoutMs: 30000
 - **Why:** Offload summarization/classification of big tool outputs to a local model.
 - **API:** Ollama REST on `:11434` (no auth by default); OpenAI-compatible `/v1/chat/completions` with Bearer key.
 - **Auth:** `baseUrl`, optional `apiKey`, `flavor: ollama|openai`, `defaultModel`.
-- **Tools:** `llm_list_instances`, `llm_chat`, `llm_api`.
+- **Tools:** `llm_chat`, `llm_api`.
 - **Transport:** REST (streaming optional; buffer to a single response for MCP).
 
 ```yaml
@@ -1969,7 +1969,7 @@ timeoutMs: 120000
 - **What:** Customers, payments, charges, subscriptions, invoices, balance, payouts, refunds.
 - **API:** `https://api.stripe.com/v1` with `Authorization: Bearer <key>`; form-encoded request bodies. Prefer a **restricted key** (`rk_…`) with read-only scopes.
 - **Auth:** `apiKey`.
-- **Tools:** `stripe_list_instances`, `stripe_api`.
+- **Tools:** `stripe_api`.
 - **Transport:** REST (form-encoded bodies).
 
 ```yaml
@@ -2023,7 +2023,7 @@ timeoutMs: 30000
 
 - Session-cookie login + auto re-login → 3x-ui, s-ui, qbittorrent, pihole, synology, wg-easy, unifi
 - JWT login + refresh → marzban, nginx-proxy-manager, argocd, bluesky
-- OAuth2 (client-credentials / refresh-token) → contabo, keycloak, x, reddit, youtube, google-workspace
+- OAuth2 (client-credentials / refresh-token) → contabo, keycloak, x, reddit, youtube, google-workspace (note: `internal/modules/freepbx` already implements OAuth2 `client_credentials` token caching as a reference)
 - Request signing → aws/minio (SigV4), ovhcloud, aapanel
 - SSH client (key or password, `deviceType`) → ssh, SFTP, cisco, juniper, huawei
 - Read-only DB guard (`readOnly`, `maxRows`, timeouts) → postgres, mysql, redis, mongodb

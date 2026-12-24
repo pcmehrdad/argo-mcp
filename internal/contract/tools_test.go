@@ -21,8 +21,8 @@ func TestExpectedToolCatalog_UniqueAndComplete(t *testing.T) {
 		}
 		seen[name] = struct{}{}
 	}
-	if len(contract.ExpectedToolNames) != 27 {
-		t.Fatalf("expected 27 tools, got %d", len(contract.ExpectedToolNames))
+	if len(contract.ExpectedToolNames) != 28 {
+		t.Fatalf("expected 28 tools, got %d", len(contract.ExpectedToolNames))
 	}
 }
 
@@ -90,8 +90,8 @@ func TestModuleLists_SortedStable(t *testing.T) {
 	if active[0] != "30nama" {
 		t.Fatalf("sanity: sorted active modules start with 30nama, got %s", active[0])
 	}
-	if len(contract.ActiveModuleIDs) != 16 {
-		t.Fatalf("want 16 active modules, got %d", len(contract.ActiveModuleIDs))
+	if len(contract.ActiveModuleIDs) != 17 {
+		t.Fatalf("want 17 active modules, got %d", len(contract.ActiveModuleIDs))
 	}
 	seen := map[string]struct{}{}
 	for _, id := range contract.ActiveModuleIDs {

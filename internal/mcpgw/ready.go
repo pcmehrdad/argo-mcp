@@ -15,6 +15,7 @@ import (
 	"github.com/pcmehrdad/argo-mcp/internal/modules/mikrotik"
 	"github.com/pcmehrdad/argo-mcp/internal/modules/nama"
 	"github.com/pcmehrdad/argo-mcp/internal/modules/netbird"
+	"github.com/pcmehrdad/argo-mcp/internal/modules/npm"
 	"github.com/pcmehrdad/argo-mcp/internal/modules/oracle"
 	"github.com/pcmehrdad/argo-mcp/internal/modules/proxmox"
 	"github.com/pcmehrdad/argo-mcp/internal/modules/talos"
@@ -43,6 +44,7 @@ func Ready() []appserver.ModuleStatus {
 		{"vlogs", count(vlogs.ListPublic)},
 		{"mcp", count(mcpproxy.ListPublic)},
 		{"freepbx", count(freepbx.ListPublic)},
+		{"npm", count(npm.ListPublic)},
 	}
 	out := make([]appserver.ModuleStatus, 0, len(checks))
 	for _, c := range checks {

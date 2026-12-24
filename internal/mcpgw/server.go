@@ -16,6 +16,7 @@ import (
 	"github.com/pcmehrdad/argo-mcp/internal/modules/mikrotik"
 	"github.com/pcmehrdad/argo-mcp/internal/modules/nama"
 	"github.com/pcmehrdad/argo-mcp/internal/modules/netbird"
+	"github.com/pcmehrdad/argo-mcp/internal/modules/npm"
 	"github.com/pcmehrdad/argo-mcp/internal/modules/oracle"
 	"github.com/pcmehrdad/argo-mcp/internal/modules/proxmox"
 	"github.com/pcmehrdad/argo-mcp/internal/modules/talos"
@@ -40,6 +41,7 @@ func New(configRoot string) *server.MCPServer {
 	vlogs.Init(configRoot)
 	mcpproxy.Init(configRoot)
 	freepbx.Init(configRoot)
+	npm.Init(configRoot)
 
 	s := server.NewMCPServer("argo-mcp", version.Version,
 		server.WithToolCapabilities(true),
@@ -62,6 +64,7 @@ func New(configRoot string) *server.MCPServer {
 	vlogs.Register(s)
 	mcpproxy.Register(s)
 	freepbx.Register(s)
+	npm.Register(s)
 
 	return s
 }

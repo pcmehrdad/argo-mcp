@@ -2,7 +2,7 @@
 
 Every module follows the same shape: one YAML file per instance under `configs/mcp/<module>/`, plus a `<prefix>_api` passthrough tool (and curated helpers for some modules). Instance discovery for all modules goes through the single gateway tool `list_instances` (never returns secrets).
 
-- **16 active modules** — see [Active modules](#active-modules).
+- **17 active modules** — see [Active modules](#active-modules).
 - **Future ideas** — see [Future-List.md](Future-List.md).
 
 ## Contents
@@ -48,6 +48,7 @@ Three tools belong to the gateway itself, not to any module. They make no upstre
 | 14 | `vlogs` | `configs/mcp/vlogs/` | VictoriaLogs LogsQL HTTP API — bearer token, Basic auth, or none | [`vlogs-main.example.yaml`](configs/mcp/vlogs/vlogs-main.example.yaml) |
 | 15 | `mcp` | `configs/mcp/mcp/` | Generic proxy to external Streamable HTTP MCP servers — optional bearer token and extra headers | [`ext-mcp-1.example.yaml`](configs/mcp/mcp/ext-mcp-1.example.yaml) |
 | 16 | `freepbx` | `configs/mcp/freepbx/` | FreePBX official API module (OAuth2 `client_credentials`) — GraphQL, schema introspection, reload, REST | [`pbx-main.example.yaml`](configs/mcp/freepbx/pbx-main.example.yaml) |
+| 17 | `npm` | `configs/mcp/npm/` | Nginx Proxy Manager REST API — email/password login with JWT auto re-auth | [`npm-main.example.yaml`](configs/mcp/npm/npm-main.example.yaml) |
 
 Notes:
 
@@ -86,6 +87,7 @@ Most modules expose only the generic passthrough tool:
 | `vlogs` | `vlogs_query`, `vlogs_api` |
 | `mcp` | `mcp_list_tools`, `mcp_call` |
 | `freepbx` | `freepbx_gql`, `freepbx_schema`, `freepbx_reload`, `freepbx_rest` |
+| `npm` | `npm_api` |
 
 `mcp_list_tools` discovers the tools of one upstream MCP server (name, description, inputSchema). `mcp_call` invokes one of them with an `arguments` object. The gateway keeps one pooled upstream connection per instance and reconnects when its config changes. `mcp_call` is never retried on failure, because the upstream tool may already have side effects.
 
@@ -134,6 +136,7 @@ The full flat list is pinned in [`internal/contract/tools.go`](internal/contract
 | `vlogs` | `baseUrl` (alias `url`), `bearerToken` (alias `token`) **or** `user` (alias `username`) + `password`, `headers`, `accountId`, `projectId`, `defaultLimit` (100), `maxLimit` (1000), `tlsInsecure`; default `timeoutMs` 60000 |
 | `mcp` | `url` (alias `baseUrl`, Streamable HTTP endpoint), `token` (alias `bearerToken`, sent as `Authorization: Bearer`), `headers` (values never returned), `tlsInsecure`; default `timeoutMs` 60000 |
 | `freepbx` | `baseUrl` (alias `url`, panel origin or API URL), `clientId`, `clientSecret`, optional `scope` (default: all scopes granted to the app), `tlsInsecure`; default `timeoutMs` 60000 |
+| `npm` | `baseUrl` (alias `url`, e.g. `http://192.0.2.10:81`; `/api` suffix accepted), `email`, `password` (JWT login, re-auth on 401), `tlsInsecure`; default `timeoutMs` 60000 |
 
 Snake_case aliases exist for some keys for backward compatibility (e.g. `api_key` for `apiKey`, `key_file` for `keyFile`, `talosConfig` for `talosconfig`) — prefer the camelCase form in new files.
 
