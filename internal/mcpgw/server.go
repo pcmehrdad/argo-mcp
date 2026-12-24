@@ -5,6 +5,7 @@ import (
 
 	"github.com/pcmehrdad/argo-mcp/internal/modules/arvan"
 	"github.com/pcmehrdad/argo-mcp/internal/modules/cloudflare"
+	"github.com/pcmehrdad/argo-mcp/internal/modules/freepbx"
 	"github.com/pcmehrdad/argo-mcp/internal/modules/gateway"
 	"github.com/pcmehrdad/argo-mcp/internal/modules/gitea"
 	"github.com/pcmehrdad/argo-mcp/internal/modules/gitlab"
@@ -38,6 +39,7 @@ func New(configRoot string) *server.MCPServer {
 	netbird.Init(configRoot)
 	vlogs.Init(configRoot)
 	mcpproxy.Init(configRoot)
+	freepbx.Init(configRoot)
 
 	s := server.NewMCPServer("argo-mcp", version.Version,
 		server.WithToolCapabilities(true),
@@ -59,6 +61,7 @@ func New(configRoot string) *server.MCPServer {
 	netbird.Register(s)
 	vlogs.Register(s)
 	mcpproxy.Register(s)
+	freepbx.Register(s)
 
 	return s
 }

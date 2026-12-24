@@ -13,6 +13,7 @@ import (
 	"github.com/pcmehrdad/argo-mcp/internal/mcputil"
 	"github.com/pcmehrdad/argo-mcp/internal/modules/arvan"
 	"github.com/pcmehrdad/argo-mcp/internal/modules/cloudflare"
+	"github.com/pcmehrdad/argo-mcp/internal/modules/freepbx"
 	"github.com/pcmehrdad/argo-mcp/internal/modules/gitea"
 	"github.com/pcmehrdad/argo-mcp/internal/modules/gitlab"
 	"github.com/pcmehrdad/argo-mcp/internal/modules/hetzner"
@@ -51,6 +52,7 @@ func activeModules() []moduleEntry {
 		{"netbird", "NetBird REST API (PAT Token/Bearer). Tool: netbird_api", wrapList(netbird.ListPublic)},
 		{"vlogs", "VictoriaLogs LogsQL HTTP API (bearer/basic/none). Tools: vlogs_query, vlogs_api", wrapList(vlogs.ListPublic)},
 		{"mcp", "External MCP servers (Streamable HTTP) proxied through this gateway. Tools: mcp_list_tools, mcp_call", wrapList(mcpproxy.ListPublic)},
+		{"freepbx", "FreePBX API module (OAuth2 client_credentials): GraphQL + REST. Tools: freepbx_gql, freepbx_schema, freepbx_reload, freepbx_rest", wrapList(freepbx.ListPublic)},
 	}
 }
 
@@ -106,7 +108,7 @@ func Register(s *server.MCPServer) {
 	})
 
 	s.AddTool(mcp.NewTool("list_instances",
-		mcp.WithDescription("List configured instances (ids/labels/endpoints only — secrets are never returned). Pass module to filter (e.g. mikrotik, proxmox, cloudflare, kubernetes, talos, netbird, vlogs, mcp, hetzner, hetzner-robot, gitlab, gitea, arvan, oracle, 30nama), or omit for all modules."),
+		mcp.WithDescription("List configured instances (ids/labels/endpoints only — secrets are never returned). Pass module to filter (e.g. mikrotik, proxmox, cloudflare, kubernetes, talos, netbird, vlogs, mcp, freepbx, hetzner, hetzner-robot, gitlab, gitea, arvan, oracle, 30nama), or omit for all modules."),
 		mcp.WithString("module", mcp.Description("Optional module id to filter by")),
 	), func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 		mod := strings.ToLower(strings.TrimSpace(mcputil.ArgString(req.GetArguments(), "module")))

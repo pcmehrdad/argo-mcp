@@ -1,0 +1,13 @@
+# FreePBX via the official API module only (OAuth2 client_credentials).
+# FreePBX GUI: Connectivity → API → Applications → Add Application → Machine-to-Machine,
+# allowed scopes gql (+ rest). Copy Client ID / Client Secret here.
+id: pbx-main
+enabled: true
+label: "FreePBX (example)"
+# Panel origin; any API URL from the application page also works (…/admin/api/api/gql).
+baseUrl: https://pbx.example.com
+clientId: change-me-client-id
+clientSecret: change-me-client-secret
+# scope: "gql rest"   # optional; default = all scopes granted to the application
+timeoutMs: 60000
+# tlsInsecure: true   # only for self-signed certs on a trusted LAN

@@ -5,6 +5,7 @@ import (
 
 	"github.com/pcmehrdad/argo-mcp/internal/modules/arvan"
 	"github.com/pcmehrdad/argo-mcp/internal/modules/cloudflare"
+	"github.com/pcmehrdad/argo-mcp/internal/modules/freepbx"
 	"github.com/pcmehrdad/argo-mcp/internal/modules/gitea"
 	"github.com/pcmehrdad/argo-mcp/internal/modules/gitlab"
 	"github.com/pcmehrdad/argo-mcp/internal/modules/hetzner"
@@ -41,6 +42,7 @@ func Ready() []appserver.ModuleStatus {
 		{"netbird", count(netbird.ListPublic)},
 		{"vlogs", count(vlogs.ListPublic)},
 		{"mcp", count(mcpproxy.ListPublic)},
+		{"freepbx", count(freepbx.ListPublic)},
 	}
 	out := make([]appserver.ModuleStatus, 0, len(checks))
 	for _, c := range checks {
