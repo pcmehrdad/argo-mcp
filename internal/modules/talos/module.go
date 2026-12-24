@@ -430,16 +430,6 @@ func call(ctx context.Context, creds Credentials, action string, args map[string
 }
 
 func Register(s *server.MCPServer) {
-	s.AddTool(mcp.NewTool("talos_list_instances",
-		mcp.WithDescription("List configured Talos clusters (ids/labels only). talosconfig secrets are never returned."),
-	), func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
-		list, err := ListPublic()
-		if err != nil {
-			return mcputil.TextErr("talos_list_instances", nil, err), nil
-		}
-		return mcputil.TextOK("talos_list_instances", map[string]any{"count": len(list)}, map[string]any{"instances": list}), nil
-	})
-
 	s.AddTool(mcp.NewTool("talos_api",
 		mcp.WithDescription("Call Talos machine API using a copied talosconfig. Actions: version, disks, memory, processes, services, service_info, get, list. Optional node(s) target."),
 		mcp.WithString("instance_id", mcp.Required()),

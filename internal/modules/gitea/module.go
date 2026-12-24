@@ -142,16 +142,6 @@ func resolve(id string) (Credentials, error) {
 }
 
 func Register(s *server.MCPServer) {
-	s.AddTool(mcp.NewTool("gitea_list_instances",
-		mcp.WithDescription("List configured Gitea token instances (ids/labels only). Tokens are never returned."),
-	), func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
-		list, err := ListPublic()
-		if err != nil {
-			return mcputil.TextErr("gitea_list_instances", nil, err), nil
-		}
-		return mcputil.TextOK("gitea_list_instances", map[string]any{"count": len(list)}, map[string]any{"instances": list}), nil
-	})
-
 	s.AddTool(mcp.NewTool("gitea_api",
 		mcp.WithDescription("Call the Gitea API v1 as the configured token. "+
 			"Default auth is Authorization: token <PAT> (Settings → Applications). "+
@@ -159,7 +149,7 @@ func Register(s *server.MCPServer) {
 			"Examples: GET /user | GET /repos/search | GET /repos/{owner}/{repo} | "+
 			"GET /repos/{owner}/{repo}/issues | GET /orgs/{org}/repos",
 		),
-		mcp.WithString("instance_id", mcp.Required(), mcp.Description("Instance id from gitea_list_instances")),
+		mcp.WithString("instance_id", mcp.Required(), mcp.Description("Instance id from list_instances")),
 		mcp.WithString("method", mcp.Required(), mcp.Description("HTTP method")),
 		mcp.WithString("path", mcp.Required(), mcp.Description("API path relative to /api/v1, e.g. /user or /repos/search")),
 		mcp.WithObject("query", mcp.Description("Query params")),

@@ -169,19 +169,9 @@ func encodeRobotForm(body map[string]any) string {
 }
 
 func Register(s *server.MCPServer) {
-	s.AddTool(mcp.NewTool("hetzner_robot_list_instances",
-		mcp.WithDescription("List configured Hetzner Robot webservice users (ids/labels only). Passwords are never returned."),
-	), func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
-		list, err := ListPublic()
-		if err != nil {
-			return mcputil.TextErr("hetzner_robot_list_instances", nil, err), nil
-		}
-		return mcputil.TextOK("hetzner_robot_list_instances", map[string]any{"count": len(list)}, map[string]any{"instances": list}), nil
-	})
-
 	s.AddTool(mcp.NewTool("hetzner_robot_api",
 		mcp.WithDescription("Call Hetzner Robot WS as the configured user. Bodies are form-urlencoded. Do not retry HTTP 401."),
-		mcp.WithString("instance_id", mcp.Required(), mcp.Description("Instance id from hetzner_robot_list_instances")),
+		mcp.WithString("instance_id", mcp.Required(), mcp.Description("Instance id from list_instances")),
 		mcp.WithString("method", mcp.Required(), mcp.Description("HTTP method: GET, POST, PUT, DELETE, HEAD")),
 		mcp.WithString("path", mcp.Required(), mcp.Description("API path")),
 		mcp.WithObject("query", mcp.Description("Query filters")),

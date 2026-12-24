@@ -315,19 +315,9 @@ func apiCall(creds Credentials, command string, args []string, limit int, autoPr
 }
 
 func Register(s *server.MCPServer) {
-	s.AddTool(mcp.NewTool("mikrotik_list_instances",
-		mcp.WithDescription("List configured MikroTik instances (ids/labels only). Passwords are never returned."),
-	), func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
-		list, err := ListPublic()
-		if err != nil {
-			return mcputil.TextErr("mikrotik_list_instances", nil, err), nil
-		}
-		return mcputil.TextOK("mikrotik_list_instances", map[string]any{"count": len(list)}, map[string]any{"instances": list}), nil
-	})
-
 	s.AddTool(mcp.NewTool("mikrotik_api",
 		mcp.WithDescription("Call the RouterOS binary API as the configured user. Bare menus auto-append /print. Catastrophic verbs are blocked."),
-		mcp.WithString("instance_id", mcp.Required(), mcp.Description("Instance id from mikrotik_list_instances")),
+		mcp.WithString("instance_id", mcp.Required(), mcp.Description("Instance id from list_instances")),
 		mcp.WithString("command", mcp.Required(), mcp.Description("RouterOS path or command")),
 		mcp.WithArray("args", mcp.WithStringItems(), mcp.Description("Extra API words")),
 		mcp.WithNumber("limit", mcp.Description("Max rows (default 500)")),

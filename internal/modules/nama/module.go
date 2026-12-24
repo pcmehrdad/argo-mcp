@@ -364,16 +364,6 @@ func callAPI(ctx context.Context, creds Credentials, path string, fields map[str
 }
 
 func Register(s *server.MCPServer) {
-	s.AddTool(mcp.NewTool("30nama_list_instances",
-		mcp.WithDescription("List configured 30nama instances (ids/labels only). Secrets are never returned."),
-	), func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
-		list, err := ListPublic()
-		if err != nil {
-			return mcputil.TextErr("30nama_list_instances", nil, err), nil
-		}
-		return mcputil.TextOK("30nama_list_instances", map[string]any{"count": len(list)}, map[string]any{"instances": list}), nil
-	})
-
 	s.AddTool(mcp.NewTool("30nama_search",
 		mcp.WithDescription("Search 30nama titles."),
 		mcp.WithString("instance_id", mcp.Required()),

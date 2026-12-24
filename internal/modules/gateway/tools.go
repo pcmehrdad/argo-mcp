@@ -2,11 +2,14 @@ package gateway
 
 import (
 	"context"
+	"fmt"
+	"strings"
 	"time"
 
 	"github.com/mark3labs/mcp-go/mcp"
 	"github.com/mark3labs/mcp-go/server"
 
+	"github.com/pcmehrdad/argo-mcp/internal/contract"
 	"github.com/pcmehrdad/argo-mcp/internal/mcputil"
 	"github.com/pcmehrdad/argo-mcp/internal/modules/arvan"
 	"github.com/pcmehrdad/argo-mcp/internal/modules/cloudflare"
@@ -15,6 +18,7 @@ import (
 	"github.com/pcmehrdad/argo-mcp/internal/modules/hetzner"
 	"github.com/pcmehrdad/argo-mcp/internal/modules/hetznerrobot"
 	"github.com/pcmehrdad/argo-mcp/internal/modules/kubernetes"
+	"github.com/pcmehrdad/argo-mcp/internal/modules/mcpproxy"
 	"github.com/pcmehrdad/argo-mcp/internal/modules/mikrotik"
 	"github.com/pcmehrdad/argo-mcp/internal/modules/nama"
 	"github.com/pcmehrdad/argo-mcp/internal/modules/netbird"
@@ -23,6 +27,42 @@ import (
 	"github.com/pcmehrdad/argo-mcp/internal/modules/talos"
 	"github.com/pcmehrdad/argo-mcp/internal/modules/vlogs"
 )
+
+type moduleEntry struct {
+	id   string
+	desc string
+	list func() (any, int, error)
+}
+
+func activeModules() []moduleEntry {
+	return []moduleEntry{
+		{"mikrotik", "MikroTik RouterOS API (read-only user). Tool: mikrotik_api", wrapList(mikrotik.ListPublic)},
+		{"cloudflare", "Cloudflare API v4 (token-scoped). Tool: cloudflare_api", wrapList(cloudflare.ListPublic)},
+		{"arvan", "ArvanCloud CDN API (Apikey-scoped). Tool: arvan_api", wrapList(arvan.ListPublic)},
+		{"gitlab", "GitLab API v4 (token-scoped). Tool: gitlab_api", wrapList(gitlab.ListPublic)},
+		{"gitea", "Gitea API v1 (token-scoped). Tool: gitea_api", wrapList(gitea.ListPublic)},
+		{"hetzner", "Hetzner Cloud API (token-scoped). Tool: hetzner_api", wrapList(hetzner.ListPublic)},
+		{"hetzner-robot", "Hetzner Robot Web Service (Basic auth). Tool: hetzner_robot_api", wrapList(hetznerrobot.ListPublic)},
+		{"proxmox", "Proxmox VE API2/JSON (token-scoped). Tool: proxmox_api", wrapList(proxmox.ListPublic)},
+		{"oracle", "Oracle Cloud OCI REST (API-key signed). Tool: oracle_api", wrapList(oracle.ListPublic)},
+		{"30nama", "30nama API (c-api-key + c-token). Tools: 30nama_search, 30nama_title, 30nama_downloads, 30nama_api", wrapList(nama.ListPublic)},
+		{"kubernetes", "Kubernetes API (kubeconfig file). Tool: kubernetes_api", wrapList(kubernetes.ListPublic)},
+		{"talos", "Talos Linux API (talosconfig file). Tool: talos_api", wrapList(talos.ListPublic)},
+		{"netbird", "NetBird REST API (PAT Token/Bearer). Tool: netbird_api", wrapList(netbird.ListPublic)},
+		{"vlogs", "VictoriaLogs LogsQL HTTP API (bearer/basic/none). Tools: vlogs_query, vlogs_api", wrapList(vlogs.ListPublic)},
+		{"mcp", "External MCP servers (Streamable HTTP) proxied through this gateway. Tools: mcp_list_tools, mcp_call", wrapList(mcpproxy.ListPublic)},
+	}
+}
+
+func wrapList[T any](fn func() ([]T, error)) func() (any, int, error) {
+	return func() (any, int, error) {
+		v, err := fn()
+		if err != nil {
+			return nil, 0, err
+		}
+		return v, len(v), nil
+	}
+}
 
 func Register(s *server.MCPServer) {
 	s.AddTool(mcp.NewTool("ping",
@@ -47,36 +87,63 @@ func Register(s *server.MCPServer) {
 	s.AddTool(mcp.NewTool("list_modules",
 		mcp.WithDescription("List infrastructure modules exposed by this gateway and their status."),
 	), func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
-		modules := []map[string]any{
-			modStatus("mikrotik", "MikroTik RouterOS API (read-only user). Tools: mikrotik_list_instances, mikrotik_api", mikrotik.ListPublic),
-			modStatus("cloudflare", "Cloudflare API v4 (token-scoped). Tools: cloudflare_list_instances, cloudflare_api", cloudflare.ListPublic),
-			modStatus("arvan", "ArvanCloud CDN API (Apikey-scoped). Tools: arvan_list_instances, arvan_api", arvan.ListPublic),
-			modStatus("gitlab", "GitLab API v4 (token-scoped). Tools: gitlab_list_instances, gitlab_api", gitlab.ListPublic),
-			modStatus("gitea", "Gitea API v1 (token-scoped). Tools: gitea_list_instances, gitea_api", gitea.ListPublic),
-			modStatus("hetzner", "Hetzner Cloud API (token-scoped). Tools: hetzner_list_instances, hetzner_api", hetzner.ListPublic),
-			modStatus("hetzner-robot", "Hetzner Robot Web Service (Basic auth). Tools: hetzner_robot_list_instances, hetzner_robot_api", hetznerrobot.ListPublic),
-			modStatus("proxmox", "Proxmox VE API2/JSON (token-scoped). Tools: proxmox_list_instances, proxmox_api", proxmox.ListPublic),
-			modStatus("oracle", "Oracle Cloud OCI REST (API-key signed). Tools: oracle_list_instances, oracle_api", oracle.ListPublic),
-			modStatus("30nama", "30nama API (c-api-key + c-token). Tools: 30nama_list_instances, 30nama_search, 30nama_title, 30nama_downloads, 30nama_api", nama.ListPublic),
-			modStatus("kubernetes", "Kubernetes API (kubeconfig file). Tools: kubernetes_list_instances, kubernetes_api", kubernetes.ListPublic),
-			modStatus("talos", "Talos Linux API (talosconfig file). Tools: talos_list_instances, talos_api", talos.ListPublic),
-			modStatus("netbird", "NetBird REST API (PAT Token/Bearer). Tools: netbird_list_instances, netbird_api", netbird.ListPublic),
-			modStatus("vlogs", "VictoriaLogs LogsQL HTTP API (bearer/basic/none). Tools: vlogs_list_instances, vlogs_query, vlogs_api", vlogs.ListPublic),
+		entries := activeModules()
+		modules := make([]map[string]any, 0, len(entries))
+		for _, e := range entries {
+			instances, _, err := e.list()
+			m := map[string]any{"id": e.id, "description": e.desc}
+			if err != nil {
+				m["status"] = "unhealthy"
+				m["error"] = err.Error()
+				m["instances"] = []any{}
+			} else {
+				m["status"] = "active"
+				m["instances"] = instances
+			}
+			modules = append(modules, m)
 		}
 		return mcputil.TextOK("list_modules", nil, map[string]any{"modules": modules}), nil
 	})
-}
 
-func modStatus[T any](id, desc string, list func() ([]T, error)) map[string]any {
-	instances, err := list()
-	m := map[string]any{"id": id, "description": desc}
-	if err != nil {
-		m["status"] = "unhealthy"
-		m["error"] = err.Error()
-		m["instances"] = []any{}
-		return m
-	}
-	m["status"] = "active"
-	m["instances"] = instances
-	return m
+	s.AddTool(mcp.NewTool("list_instances",
+		mcp.WithDescription("List configured instances (ids/labels/endpoints only — secrets are never returned). Pass module to filter (e.g. mikrotik, proxmox, cloudflare, kubernetes, talos, netbird, vlogs, mcp, hetzner, hetzner-robot, gitlab, gitea, arvan, oracle, 30nama), or omit for all modules."),
+		mcp.WithString("module", mcp.Description("Optional module id to filter by")),
+	), func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+		mod := strings.ToLower(strings.TrimSpace(mcputil.ArgString(req.GetArguments(), "module")))
+		if mod == "hetzner_robot" {
+			mod = "hetzner-robot"
+		}
+		entries := activeModules()
+		if mod != "" {
+			for _, e := range entries {
+				if e.id == mod {
+					list, n, err := e.list()
+					if err != nil {
+						return mcputil.TextErr("list_instances", map[string]any{"module": mod}, err), nil
+					}
+					return mcputil.TextOK("list_instances", map[string]any{"module": mod, "count": n}, map[string]any{
+						"module":    mod,
+						"count":     n,
+						"instances": list,
+					}), nil
+				}
+			}
+			return mcputil.TextErr("list_instances", map[string]any{"module": mod}, fmt.Errorf("unknown module %q (valid: %s)", mod, strings.Join(contract.ActiveModuleIDs, ", "))), nil
+		}
+		all := make(map[string]any, len(entries))
+		total := 0
+		for _, e := range entries {
+			list, n, err := e.list()
+			if err != nil {
+				all[e.id] = map[string]any{"error": err.Error()}
+				continue
+			}
+			all[e.id] = list
+			total += n
+		}
+		return mcputil.TextOK("list_instances", map[string]any{"count": total}, map[string]any{
+			"count":     total,
+			"instances": all,
+		}), nil
+	})
 }

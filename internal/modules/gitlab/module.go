@@ -138,19 +138,9 @@ func resolve(id string) (Credentials, error) {
 }
 
 func Register(s *server.MCPServer) {
-	s.AddTool(mcp.NewTool("gitlab_list_instances",
-		mcp.WithDescription("List configured GitLab token instances (ids/labels only). Tokens are never returned."),
-	), func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
-		list, err := ListPublic()
-		if err != nil {
-			return mcputil.TextErr("gitlab_list_instances", nil, err), nil
-		}
-		return mcputil.TextOK("gitlab_list_instances", map[string]any{"count": len(list)}, map[string]any{"instances": list}), nil
-	})
-
 	s.AddTool(mcp.NewTool("gitlab_api",
 		mcp.WithDescription("Call the GitLab API v4 as the configured token. Returns pagination headers when present."),
-		mcp.WithString("instance_id", mcp.Required(), mcp.Description("Instance id from gitlab_list_instances")),
+		mcp.WithString("instance_id", mcp.Required(), mcp.Description("Instance id from list_instances")),
 		mcp.WithString("method", mcp.Required(), mcp.Description("HTTP method")),
 		mcp.WithString("path", mcp.Required(), mcp.Description("API path relative to /api/v4")),
 		mcp.WithObject("query", mcp.Description("Query params")),

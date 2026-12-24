@@ -126,19 +126,9 @@ func resolve(id string) (Credentials, error) {
 }
 
 func Register(s *server.MCPServer) {
-	s.AddTool(mcp.NewTool("hetzner_list_instances",
-		mcp.WithDescription("List configured Hetzner Cloud token instances (ids/labels only). Tokens are never returned."),
-	), func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
-		list, err := ListPublic()
-		if err != nil {
-			return mcputil.TextErr("hetzner_list_instances", nil, err), nil
-		}
-		return mcputil.TextOK("hetzner_list_instances", map[string]any{"count": len(list)}, map[string]any{"instances": list}), nil
-	})
-
 	s.AddTool(mcp.NewTool("hetzner_api",
 		mcp.WithDescription("Call the Hetzner Cloud API as the configured token."),
-		mcp.WithString("instance_id", mcp.Required(), mcp.Description("Instance id from hetzner_list_instances")),
+		mcp.WithString("instance_id", mcp.Required(), mcp.Description("Instance id from list_instances")),
 		mcp.WithString("method", mcp.Required(), mcp.Description("HTTP method")),
 		mcp.WithString("path", mcp.Required(), mcp.Description("API path relative to /v1")),
 		mcp.WithObject("query", mcp.Description("Query params")),

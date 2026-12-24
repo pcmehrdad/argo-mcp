@@ -10,6 +10,7 @@ import (
 	"github.com/pcmehrdad/argo-mcp/internal/modules/hetzner"
 	"github.com/pcmehrdad/argo-mcp/internal/modules/hetznerrobot"
 	"github.com/pcmehrdad/argo-mcp/internal/modules/kubernetes"
+	"github.com/pcmehrdad/argo-mcp/internal/modules/mcpproxy"
 	"github.com/pcmehrdad/argo-mcp/internal/modules/mikrotik"
 	"github.com/pcmehrdad/argo-mcp/internal/modules/nama"
 	"github.com/pcmehrdad/argo-mcp/internal/modules/netbird"
@@ -39,6 +40,7 @@ func Ready() []appserver.ModuleStatus {
 		{"talos", count(talos.ListPublic)},
 		{"netbird", count(netbird.ListPublic)},
 		{"vlogs", count(vlogs.ListPublic)},
+		{"mcp", count(mcpproxy.ListPublic)},
 	}
 	out := make([]appserver.ModuleStatus, 0, len(checks))
 	for _, c := range checks {

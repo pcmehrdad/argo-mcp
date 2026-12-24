@@ -192,19 +192,9 @@ func api(ctx context.Context, creds Credentials, method, path, accountID string,
 }
 
 func Register(s *server.MCPServer) {
-	s.AddTool(mcp.NewTool("cloudflare_list_instances",
-		mcp.WithDescription("List configured Cloudflare instances (ids/labels only). API tokens are never returned."),
-	), func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
-		list, err := ListPublic()
-		if err != nil {
-			return mcputil.TextErr("cloudflare_list_instances", nil, err), nil
-		}
-		return mcputil.TextOK("cloudflare_list_instances", map[string]any{"count": len(list)}, map[string]any{"instances": list}), nil
-	})
-
 	s.AddTool(mcp.NewTool("cloudflare_api",
 		mcp.WithDescription("Call the Cloudflare API v4 as the configured API token. Pass method + path under /client/v4. Permission is whatever that API token already has."),
-		mcp.WithString("instance_id", mcp.Required(), mcp.Description("Instance id from cloudflare_list_instances")),
+		mcp.WithString("instance_id", mcp.Required(), mcp.Description("Instance id from list_instances")),
 		mcp.WithString("method", mcp.Required(), mcp.Description("HTTP method: GET, POST, PUT, PATCH, DELETE, HEAD")),
 		mcp.WithString("path", mcp.Required(), mcp.Description("API path relative to /client/v4")),
 		mcp.WithString("account_id", mcp.Description("Cloudflare account id for {account_id} substitution")),

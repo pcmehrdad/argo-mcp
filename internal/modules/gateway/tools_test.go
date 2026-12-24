@@ -115,3 +115,44 @@ func TestListModules_ActiveOnly(t *testing.T) {
 		}
 	}
 }
+
+func TestListInstances_AllAndFiltered(t *testing.T) {
+	all := callTool(t, "list_instances", map[string]any{})
+	byMod, ok := all["instances"].(map[string]any)
+	if !ok {
+		t.Fatalf("expected instances map, got %#v", all)
+	}
+	if len(byMod) != len(contract.ActiveModuleIDs) {
+		t.Fatalf("want %d module keys, got %d", len(contract.ActiveModuleIDs), len(byMod))
+	}
+	for _, id := range contract.ActiveModuleIDs {
+		if _, ok := byMod[id]; !ok {
+			t.Fatalf("missing module %s in list_instances", id)
+		}
+	}
+
+	filtered := callTool(t, "list_instances", map[string]any{"module": "hetzner_robot"})
+	if filtered["module"] != "hetzner-robot" {
+		t.Fatalf("hetzner_robot alias must normalize to hetzner-robot, got %#v", filtered["module"])
+	}
+	if _, ok := filtered["instances"].([]any); !ok {
+		t.Fatalf("filtered instances must be a list, got %#v", filtered["instances"])
+	}
+}
+
+func TestListInstances_UnknownModuleErrors(t *testing.T) {
+	s := mcpgw.New(t.TempDir())
+	raw, _ := json.Marshal(map[string]any{
+		"jsonrpc": "2.0", "id": 1, "method": "tools/call",
+		"params": map[string]any{"name": "list_instances", "arguments": map[string]any{"module": "nope"}},
+	})
+	body, _ := json.Marshal(s.HandleMessage(context.Background(), raw))
+	var env struct {
+		Result struct {
+			IsError bool `json:"isError"`
+		} `json:"result"`
+	}
+	if err := json.Unmarshal(body, &env); err != nil || !env.Result.IsError {
+		t.Fatalf("expected tool error for unknown module, got %s", body)
+	}
+}

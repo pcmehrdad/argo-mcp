@@ -11,6 +11,7 @@ import (
 	"github.com/pcmehrdad/argo-mcp/internal/modules/hetzner"
 	"github.com/pcmehrdad/argo-mcp/internal/modules/hetznerrobot"
 	"github.com/pcmehrdad/argo-mcp/internal/modules/kubernetes"
+	"github.com/pcmehrdad/argo-mcp/internal/modules/mcpproxy"
 	"github.com/pcmehrdad/argo-mcp/internal/modules/mikrotik"
 	"github.com/pcmehrdad/argo-mcp/internal/modules/nama"
 	"github.com/pcmehrdad/argo-mcp/internal/modules/netbird"
@@ -36,6 +37,7 @@ func New(configRoot string) *server.MCPServer {
 	talos.Init(configRoot)
 	netbird.Init(configRoot)
 	vlogs.Init(configRoot)
+	mcpproxy.Init(configRoot)
 
 	s := server.NewMCPServer("argo-mcp", version.Version,
 		server.WithToolCapabilities(true),
@@ -56,6 +58,7 @@ func New(configRoot string) *server.MCPServer {
 	talos.Register(s)
 	netbird.Register(s)
 	vlogs.Register(s)
+	mcpproxy.Register(s)
 
 	return s
 }

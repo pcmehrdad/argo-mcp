@@ -350,19 +350,9 @@ func api(ctx context.Context, creds Credentials, method, path string, query map[
 }
 
 func Register(s *server.MCPServer) {
-	s.AddTool(mcp.NewTool("kubernetes_list_instances",
-		mcp.WithDescription("List configured Kubernetes clusters (ids/labels only). kubeconfig contents are never returned."),
-	), func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
-		list, err := ListPublic()
-		if err != nil {
-			return mcputil.TextErr("kubernetes_list_instances", nil, err), nil
-		}
-		return mcputil.TextOK("kubernetes_list_instances", map[string]any{"count": len(list)}, map[string]any{"instances": list}), nil
-	})
-
 	s.AddTool(mcp.NewTool("kubernetes_api",
 		mcp.WithDescription("Call the Kubernetes API using a copied kubeconfig file. Pass method + path (e.g. GET /api/v1/nodes, GET /apis/apps/v1/namespaces/default/deployments)."),
-		mcp.WithString("instance_id", mcp.Required(), mcp.Description("Instance id from kubernetes_list_instances")),
+		mcp.WithString("instance_id", mcp.Required(), mcp.Description("Instance id from list_instances")),
 		mcp.WithString("method", mcp.Required(), mcp.Description("HTTP method")),
 		mcp.WithString("path", mcp.Required(), mcp.Description("API path starting with /api or /apis")),
 		mcp.WithObject("query", mcp.Description("Query params")),

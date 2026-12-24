@@ -1,8 +1,8 @@
 # argo-mcp — Modules
 
-Every module follows the same shape: one YAML file per instance under `configs/mcp/<module>/`, plus two kinds of tools — `<prefix>_list_instances` (never returns secrets) and `<prefix>_api` (generic passthrough to the upstream API).
+Every module follows the same shape: one YAML file per instance under `configs/mcp/<module>/`, plus a `<prefix>_api` passthrough tool (and curated helpers for some modules). Instance discovery for all modules goes through the single gateway tool `list_instances` (never returns secrets).
 
-- **14 active modules** — see [Active modules](#active-modules).
+- **15 active modules** — see [Active modules](#active-modules).
 - **Future ideas** — see [Future-List.md](Future-List.md).
 
 ## Contents
@@ -16,12 +16,13 @@ Every module follows the same shape: one YAML file per instance under `configs/m
 
 ## Gateway tools
 
-Two tools belong to the gateway itself, not to any module. They make no upstream calls.
+Three tools belong to the gateway itself, not to any module. They make no upstream calls.
 
 | Tool | Purpose |
 |---|---|
 | `ping` | Health check, echoes an optional `message`. |
 | `list_modules` | Lists every module with `status` (`active` / `unhealthy`), a description, and its loaded instances. |
+| `list_instances` | Lists configured instances (ids/labels/endpoints only, no secrets). Pass `module` to filter, or omit for all modules. |
 
 `list_modules` is the authoritative source of truth at runtime; the tables below mirror it.
 
@@ -45,6 +46,7 @@ Two tools belong to the gateway itself, not to any module. They make no upstream
 | 12 | `talos` | `configs/mcp/talos/` | Talos Linux API — talosconfig file | [`talos-home.example.yaml`](configs/mcp/talos/talos-home.example.yaml) |
 | 13 | `netbird` | `configs/mcp/netbird/` | NetBird REST API — PAT / bearer token | [`netbird-main.example.yaml`](configs/mcp/netbird/netbird-main.example.yaml) |
 | 14 | `vlogs` | `configs/mcp/vlogs/` | VictoriaLogs LogsQL HTTP API — bearer token, Basic auth, or none | [`vlogs-main.example.yaml`](configs/mcp/vlogs/vlogs-main.example.yaml) |
+| 15 | `mcp` | `configs/mcp/mcp/` | Generic proxy to external Streamable HTTP MCP servers — optional bearer token and extra headers | [`ext-mcp-1.example.yaml`](configs/mcp/mcp/ext-mcp-1.example.yaml) |
 
 Notes:
 
@@ -56,31 +58,34 @@ Notes:
 
 ## Tool catalog
 
-### Modules with exactly two tools
+### Modules with a single `*_api` tool
 
-Most modules expose only the standard pair:
+Most modules expose only the generic passthrough tool:
 
-| Module ID | `*_list_instances` | `*_api` |
-|---|---|---|
-| `mikrotik` | `mikrotik_list_instances` | `mikrotik_api` |
-| `cloudflare` | `cloudflare_list_instances` | `cloudflare_api` |
-| `arvan` | `arvan_list_instances` | `arvan_api` |
-| `gitlab` | `gitlab_list_instances` | `gitlab_api` |
-| `gitea` | `gitea_list_instances` | `gitea_api` |
-| `hetzner` | `hetzner_list_instances` | `hetzner_api` |
-| `hetzner-robot` | `hetzner_robot_list_instances` | `hetzner_robot_api` |
-| `proxmox` | `proxmox_list_instances` | `proxmox_api` |
-| `oracle` | `oracle_list_instances` | `oracle_api` |
-| `kubernetes` | `kubernetes_list_instances` | `kubernetes_api` |
-| `talos` | `talos_list_instances` | `talos_api` |
-| `netbird` | `netbird_list_instances` | `netbird_api` |
+| Module ID | Tool |
+|---|---|
+| `mikrotik` | `mikrotik_api` |
+| `cloudflare` | `cloudflare_api` |
+| `arvan` | `arvan_api` |
+| `gitlab` | `gitlab_api` |
+| `gitea` | `gitea_api` |
+| `hetzner` | `hetzner_api` |
+| `hetzner-robot` | `hetzner_robot_api` |
+| `proxmox` | `proxmox_api` |
+| `oracle` | `oracle_api` |
+| `kubernetes` | `kubernetes_api` |
+| `talos` | `talos_api` |
+| `netbird` | `netbird_api` |
 
 ### Modules with extra curated tools
 
 | Module ID | Tools |
 |---|---|
-| `30nama` | `30nama_list_instances`, `30nama_search`, `30nama_title`, `30nama_downloads`, `30nama_api` |
-| `vlogs` | `vlogs_list_instances`, `vlogs_query`, `vlogs_api` |
+| `30nama` | `30nama_search`, `30nama_title`, `30nama_downloads`, `30nama_api` |
+| `vlogs` | `vlogs_query`, `vlogs_api` |
+| `mcp` | `mcp_list_tools`, `mcp_call` |
+
+`mcp_list_tools` discovers the tools of one upstream MCP server (name, description, inputSchema). `mcp_call` invokes one of them with an `arguments` object. The gateway keeps one pooled upstream connection per instance and reconnects when its config changes. `mcp_call` is never retried on failure, because the upstream tool may already have side effects.
 
 `vlogs_query` runs LogsQL against `/select/logsql/query` and returns parsed rows, capped by `limit` (instance `defaultLimit` / `maxLimit`). Always scope it with a time filter such as `_time:15m error`. `vlogs_api` reaches any other endpoint (`hits`, `facets`, `stats_query`, `field_names`, `streams`, …); POST bodies are form-encoded and JSON-lines responses come back as rows. The streaming `/select/logsql/tail` endpoint is refused.
 
@@ -90,6 +95,7 @@ Most modules expose only the standard pair:
 |---|---|
 | `ping` | Gateway health check |
 | `list_modules` | Module status + instance inventory |
+| `list_instances` | Configured instances (all modules or filtered by `module`) |
 
 The full flat list is pinned in [`internal/contract/tools.go`](internal/contract/tools.go) (`ExpectedToolNames`); that file is the contract for client compatibility — do not reorder or rename without updating it and the clients.
 
@@ -103,7 +109,7 @@ The full flat list is pinned in [`internal/contract/tools.go`](internal/contract
 |---|---|---|---|
 | `id` | string | *(required)* | Unique instance ID, used as `instance_id` in tool calls. Duplicate → first file wins. |
 | `enabled` | bool | `true` | Set to `false` to keep the file but skip the instance. |
-| `label` | string | `""` | Human-readable name returned by `*_list_instances`. |
+| `label` | string | `""` | Human-readable name returned by `list_instances`. |
 | `timeoutMs` | int | module default | Per-request timeout in milliseconds. |
 
 ### Module-specific keys
@@ -124,6 +130,7 @@ The full flat list is pinned in [`internal/contract/tools.go`](internal/contract
 | `talos` | `talosconfig`, `context`, `endpoints[]`, `nodes[]` |
 | `netbird` | `baseUrl` (alias `url`), `token` (alias `apiToken`, `personalAccessToken`), `authStyle`, `tlsInsecure` |
 | `vlogs` | `baseUrl` (alias `url`), `bearerToken` (alias `token`) **or** `user` (alias `username`) + `password`, `headers`, `accountId`, `projectId`, `defaultLimit` (100), `maxLimit` (1000), `tlsInsecure`; default `timeoutMs` 60000 |
+| `mcp` | `url` (alias `baseUrl`, Streamable HTTP endpoint), `token` (alias `bearerToken`, sent as `Authorization: Bearer`), `headers` (values never returned), `tlsInsecure`; default `timeoutMs` 60000 |
 
 Snake_case aliases exist for some keys for backward compatibility (e.g. `api_key` for `apiKey`, `key_file` for `keyFile`, `talosConfig` for `talosconfig`) — prefer the camelCase form in new files.
 
@@ -133,7 +140,7 @@ Snake_case aliases exist for some keys for backward compatibility (e.g. `api_key
 
 ### Secrets
 
-Real `*.yaml` instance files, keys, kubeconfigs and talosconfigs under `configs/mcp/` are git-ignored. Only `*.example.yaml` placeholders are committed. `*_list_instances` never returns secret fields.
+Real `*.yaml` instance files, keys, kubeconfigs and talosconfigs under `configs/mcp/` are git-ignored. Only `*.example.yaml` placeholders are committed. `list_instances` never returns secret fields.
 
 ---
 

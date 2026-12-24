@@ -8,7 +8,7 @@ A single-tenant **MCP gateway** written in Go. It exposes your infrastructure AP
 
 ## Features
 
-- **One endpoint, many backends:** 14 modules, each supporting multiple instances (e.g. several MikroTik routers or Proxmox nodes).
+- **One endpoint, many backends:** 15 modules, each supporting multiple instances (e.g. several MikroTik routers or Proxmox nodes).
 - **Drop-in YAML configs:** one file per instance under `configs/mcp/<module>/`, hot-reloaded every 2s — no restart needed.
 - **Fault-isolated loading:** a broken file is skipped with a warning; other instances keep working.
 - **Audit log:** every call is written to `audit.jsonl` with secrets redacted.
@@ -73,7 +73,7 @@ The MCP endpoint is `POST /mcp` with `Authorization: Bearer <MCP_AUTH_TOKEN>`. F
 
 ## Modules
 
-Each module reads its instances from `configs/mcp/<dir>/*.yaml` and exposes `<prefix>_list_instances` + `<prefix>_api` (plus curated helpers for some modules). Gateway tools: `ping`, `list_modules`.
+Each module reads its instances from `configs/mcp/<dir>/*.yaml` and exposes `<prefix>_api` (plus curated helpers for some modules). Gateway tools: `ping`, `list_modules`, `list_instances` (optional `module` filter — replaces per-module `*_list_instances`).
 
 | Group | Modules |
 |---|---|
@@ -81,6 +81,7 @@ Each module reads its instances from `configs/mcp/<dir>/*.yaml` and exposes `<pr
 | Cloud / network | `cloudflare`, `arvan`, `hetzner`, `hetzner-robot`, `oracle`, `netbird` |
 | Git / code | `gitlab`, `gitea` |
 | Observability | `vlogs` — VictoriaLogs (also `vlogs_query`) |
+| Meta / proxy | `mcp` — external Streamable HTTP MCP servers (`mcp_list_tools`, `mcp_call`) |
 | Other | `30nama` (also `30nama_search`, `30nama_title`, `30nama_downloads`) |
 
 Full inventory — every module, its tools, config keys and example file — lives in **[Modules.md](Modules.md)**. Candidate future modules are in **[Future-List.md](Future-List.md)**.
@@ -118,7 +119,7 @@ Full inventory — every module, its tools, config keys and example file — liv
 
 - **One token unlocks everything** the configs allow, including destructive calls (Proxmox, Kubernetes, etc.). Limit blast radius with upstream permissions: a read-only MikroTik user, a `PVEAuditor` Proxmox token, scoped Cloudflare tokens.
 - The gateway **refuses to start** without `MCP_AUTH_TOKEN`, with a known placeholder, or with a token shorter than 24 characters.
-- `*_list_instances` never returns secrets.
+- `list_instances` never returns secrets.
 - Audit lines go to `MCP_LOG_DIR/audit.jsonl` (mode `0600`, rotated); arguments such as `password`, `secret`, `token` are redacted.
 - The config tree is mounted read-only in `docker-compose.yml`.
 

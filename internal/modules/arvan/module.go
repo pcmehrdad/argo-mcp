@@ -144,19 +144,9 @@ func resolve(id string) (Credentials, error) {
 }
 
 func Register(s *server.MCPServer) {
-	s.AddTool(mcp.NewTool("arvan_list_instances",
-		mcp.WithDescription("List configured ArvanCloud API-key instances (ids/labels only). Keys are never returned."),
-	), func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
-		list, err := ListPublic()
-		if err != nil {
-			return mcputil.TextErr("arvan_list_instances", nil, err), nil
-		}
-		return mcputil.TextOK("arvan_list_instances", map[string]any{"count": len(list)}, map[string]any{"instances": list}), nil
-	})
-
 	s.AddTool(mcp.NewTool("arvan_api",
 		mcp.WithDescription("Call the ArvanCloud CDN API as the configured key. No gateway endpoint allowlist."),
-		mcp.WithString("instance_id", mcp.Required(), mcp.Description("Instance id from arvan_list_instances")),
+		mcp.WithString("instance_id", mcp.Required(), mcp.Description("Instance id from list_instances")),
 		mcp.WithString("method", mcp.Required(), mcp.Description("HTTP method")),
 		mcp.WithString("path", mcp.Required(), mcp.Description("API path relative to CDN base")),
 		mcp.WithObject("query", mcp.Description("Query params")),

@@ -183,19 +183,9 @@ func resolve(id string) (Credentials, error) {
 }
 
 func Register(s *server.MCPServer) {
-	s.AddTool(mcp.NewTool("netbird_list_instances",
-		mcp.WithDescription("List configured NetBird API instances (ids/labels only). Tokens are never returned."),
-	), func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
-		list, err := ListPublic()
-		if err != nil {
-			return mcputil.TextErr("netbird_list_instances", nil, err), nil
-		}
-		return mcputil.TextOK("netbird_list_instances", map[string]any{"count": len(list)}, map[string]any{"instances": list}), nil
-	})
-
 	s.AddTool(mcp.NewTool("netbird_api",
 		mcp.WithDescription("Call the NetBird REST API (https://docs.netbird.io/api). Path is relative to /api (e.g. /peers, /users, /groups, /policies, /routes, /networks, /setup-keys, /dns/nameservers). Auth uses the configured PAT (Token by default; Bearer optional)."),
-		mcp.WithString("instance_id", mcp.Required(), mcp.Description("Instance id from netbird_list_instances")),
+		mcp.WithString("instance_id", mcp.Required(), mcp.Description("Instance id from list_instances")),
 		mcp.WithString("method", mcp.Required(), mcp.Description("HTTP method: GET, POST, PUT, PATCH, DELETE, HEAD")),
 		mcp.WithString("path", mcp.Required(), mcp.Description("API path relative to /api, e.g. /peers or /users")),
 		mcp.WithObject("query", mcp.Description("Query params")),

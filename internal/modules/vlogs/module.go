@@ -281,19 +281,9 @@ func parseJSONLines(data any) ([]any, error) {
 }
 
 func Register(s *server.MCPServer) {
-	s.AddTool(mcp.NewTool("vlogs_list_instances",
-		mcp.WithDescription("List configured VictoriaLogs instances (ids/labels only). Credentials are never returned."),
-	), func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
-		list, err := ListPublic()
-		if err != nil {
-			return mcputil.TextErr("vlogs_list_instances", nil, err), nil
-		}
-		return mcputil.TextOK("vlogs_list_instances", map[string]any{"count": len(list)}, map[string]any{"instances": list}), nil
-	})
-
 	s.AddTool(mcp.NewTool("vlogs_query",
 		mcp.WithDescription("Run a LogsQL query (/select/logsql/query) and return matching log rows. Always scope with a time filter (e.g. `_time:15m error`) or start/end. Rows are capped by limit (default 100, instance max 1000)."),
-		mcp.WithString("instance_id", mcp.Required(), mcp.Description("Instance id from vlogs_list_instances")),
+		mcp.WithString("instance_id", mcp.Required(), mcp.Description("Instance id from list_instances")),
 		mcp.WithString("query", mcp.Required(), mcp.Description("LogsQL query, e.g. `_time:1h {app=\"api\"} error | fields _time, _msg`")),
 		mcp.WithNumber("limit", mcp.Description("Max rows (newest first unless sort_direction=asc)")),
 		mcp.WithNumber("offset", mcp.Description("Skip N rows (requires limit)")),
@@ -353,7 +343,7 @@ func Register(s *server.MCPServer) {
 
 	s.AddTool(mcp.NewTool("vlogs_api",
 		mcp.WithDescription("Call any VictoriaLogs HTTP endpoint (e.g. /select/logsql/hits, /select/logsql/facets, /select/logsql/stats_query, /select/logsql/stats_query_range, /select/logsql/field_names, /select/logsql/field_values, /select/logsql/streams, /select/logsql/stream_field_names). POST bodies are form-encoded. JSON-lines responses are returned as rows. /select/logsql/tail (streaming) is refused."),
-		mcp.WithString("instance_id", mcp.Required(), mcp.Description("Instance id from vlogs_list_instances")),
+		mcp.WithString("instance_id", mcp.Required(), mcp.Description("Instance id from list_instances")),
 		mcp.WithString("method", mcp.Required(), mcp.Description("GET or POST")),
 		mcp.WithString("path", mcp.Required(), mcp.Description("Path relative to baseUrl, e.g. /select/logsql/hits")),
 		mcp.WithObject("query", mcp.Description("Query params (query, start, end, step, field, limit, …)")),

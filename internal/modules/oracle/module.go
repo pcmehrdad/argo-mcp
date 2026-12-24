@@ -347,16 +347,6 @@ func api(ctx context.Context, creds Credentials, method, service, path string, q
 }
 
 func Register(s *server.MCPServer) {
-	s.AddTool(mcp.NewTool("oracle_list_instances",
-		mcp.WithDescription("List configured OCI account instances (ids/labels only). Keys are never returned."),
-	), func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
-		list, err := ListPublic()
-		if err != nil {
-			return mcputil.TextErr("oracle_list_instances", nil, err), nil
-		}
-		return mcputil.TextOK("oracle_list_instances", map[string]any{"count": len(list)}, map[string]any{"instances": list}), nil
-	})
-
 	s.AddTool(mcp.NewTool("oracle_api",
 		mcp.WithDescription("Call OCI REST with API signing key. Default service=iaas. Placeholders: {compartment_id}/{tenancy_id}."),
 		mcp.WithString("instance_id", mcp.Required()),

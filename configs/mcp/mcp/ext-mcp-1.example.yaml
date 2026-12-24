@@ -1,0 +1,17 @@
+# Generic MCP proxy: one file = one upstream MCP server (Streamable HTTP).
+# Copy to ext-mcp-1.yaml (not .example) and fill in. Discover tools with:
+#   mcp_list_tools(instance_id="ext-mcp-1")
+#   mcp_call(instance_id="ext-mcp-1", tool="<name>", arguments={...})
+id: ext-mcp-1
+enabled: true
+label: "External MCP (example)"
+# Upstream Streamable HTTP endpoint.
+url: https://mcp.example.com/mcp
+# Sent as "Authorization: Bearer <token>" (optional).
+# token: change-me
+# Extra upstream headers (optional). Values are never returned by list_instances.
+headers: {}
+#  X-Api-Key: change-me
+timeoutMs: 60000
+# Set true only for self-signed upstream certs on a trusted LAN.
+# tlsInsecure: true
