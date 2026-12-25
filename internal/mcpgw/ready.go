@@ -16,6 +16,7 @@ import (
 	"github.com/pcmehrdad/argo-mcp/internal/modules/kuma"
 	"github.com/pcmehrdad/argo-mcp/internal/modules/mcpproxy"
 	"github.com/pcmehrdad/argo-mcp/internal/modules/mikrotik"
+	"github.com/pcmehrdad/argo-mcp/internal/modules/minio"
 	"github.com/pcmehrdad/argo-mcp/internal/modules/mongo"
 	"github.com/pcmehrdad/argo-mcp/internal/modules/mysql"
 	"github.com/pcmehrdad/argo-mcp/internal/modules/nama"
@@ -24,6 +25,8 @@ import (
 	"github.com/pcmehrdad/argo-mcp/internal/modules/oracle"
 	"github.com/pcmehrdad/argo-mcp/internal/modules/pgsql"
 	"github.com/pcmehrdad/argo-mcp/internal/modules/proxmox"
+	"github.com/pcmehrdad/argo-mcp/internal/modules/s3"
+	"github.com/pcmehrdad/argo-mcp/internal/modules/s3aws"
 	"github.com/pcmehrdad/argo-mcp/internal/modules/sqlserver"
 	"github.com/pcmehrdad/argo-mcp/internal/modules/tailscale"
 	"github.com/pcmehrdad/argo-mcp/internal/modules/talos"
@@ -63,6 +66,9 @@ func Ready() []appserver.ModuleStatus {
 		{"mysql", count(mysql.ListPublic)},
 		{"pgsql", count(pgsql.ListPublic)},
 		{"sqlserver", count(sqlserver.ListPublic)},
+		{"s3", count(s3.ListPublic)},
+		{"s3-aws", count(s3aws.ListPublic)},
+		{"minio", count(minio.ListPublic)},
 	}
 	out := make([]appserver.ModuleStatus, 0, len(checks))
 	for _, c := range checks {

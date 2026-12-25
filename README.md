@@ -8,7 +8,7 @@ A single-tenant **MCP gateway** written in Go. It exposes your infrastructure AP
 
 ## Features
 
-- **One endpoint, many backends:** 26 modules, each supporting multiple instances (e.g. several MikroTik routers or Proxmox nodes).
+- **One endpoint, many backends:** 29 modules, each supporting multiple instances (e.g. several MikroTik routers or Proxmox nodes).
 - **Drop-in YAML configs:** one file per instance under `configs/mcp/<module>/`, hot-reloaded every 2s — no restart needed.
 - **Fault-isolated loading:** a broken file is skipped with a warning; other instances keep working.
 - **Audit log:** every call is written to `audit.jsonl` with secrets redacted.
@@ -88,6 +88,7 @@ Each module reads its instances from `configs/mcp/<dir>/*.yaml` and exposes `<pr
 | Hosting panels | `cpanel` — cPanel UAPI, account-scoped token (`cpanel_api`); `whm` — WHM API 1, server-scoped (`whm_api`) |
 | Databases | `pgsql` (`pgsql_query`), `mysql` (`mysql_query`), `mongo` (`mongo_query`), `sqlserver` (`sqlserver_query`) — read-only by default, bound parameters, `allowWrite: true` opt-in |
 | Monitoring | `kuma` — Uptime Kuma (`kuma_status`, `kuma_api`, `kuma_socket`); read-only by default, Socket.IO writes need `allowWrite: true` |
+| Object storage | `s3` (`s3_ls_buckets`, `s3_usage`, `s3_api`) — any S3-compatible endpoint, SigV4; `s3-aws` (`s3_aws_ls_buckets`, `s3_aws_api`) — Amazon S3; `minio` (`minio_api`) — MinIO Console. Writes need `allowWrite: true` |
 | Other | `30nama` (also `30nama_search`, `30nama_title`, `30nama_downloads`) |
 
 Full inventory — every module, its tools, config keys and example file — lives in **[Modules.md](Modules.md)**. Candidate future modules are in **[Future-List.md](Future-List.md)**.
@@ -105,6 +106,26 @@ Full inventory — every module, its tools, config keys and example file — liv
 - Set `apiKey` **and** `username` + `password` on the same instance to cover every surface: HTTP calls try the API key first and fall back to username:password on 401/403 (Kuma only accepts API keys there once any key exists); Socket.IO always uses username + password (or `token`).
 - `kuma_status` and `kuma_api` are read-only. `kuma_status` (`source: auto`, the default) uses Socket.IO when `username` + `password` (or `token`) is set — live heartbeats, paused monitors included — and falls back to `/metrics`. Kuma's `/metrics` keeps stale series after a monitor's URL/hostname is edited, so a monitor can show an old status there; such records carry `stale_series`. Enable **Settings → Prometheus** in Kuma and restart it, otherwise `/metrics` answers 404.
 - `kuma_socket` connects over Socket.IO using `username` + `password` (or `token` JWT for 2FA accounts). Read-only events (`getMonitorList`, `getMonitor`, `getMaintenanceList`, `getNotificationList`, `getTagList`, `getStatusPage`, …) work by default; `getMonitorList` / `getMaintenanceList` return the pushed `monitorList` / `maintenanceList` payload next to the ack. Mutating events (`pauseMonitor`, `resumeMonitor`, `add`, `editMonitor`, `deleteMonitor`, …) require `allowWrite: true` in the instance YAML.
+
+### S3 (`s3`)
+
+- Requests are signed with AWS SigV4 (path-style). `region` must match the server.
+- Works against any S3-compatible server. `s3_ls_buckets` lists buckets. `s3_api` is the generic signed call (`GET /bucket?list-type=2`, lifecycle, policies). `s3_usage` calls MinIO Admin paths (`/minio/admin/v3/…`) and only succeeds on MinIO with an admin key; other S3 servers return the refusal inside the result.
+- GET and HEAD always run. PUT, POST and DELETE require `allowWrite: true` in the instance YAML.
+
+### MinIO Console (`minio`)
+
+- Talks to the MinIO Console API on the console port (default `9001`), not the S3 API on port `9000`. Object bytes stay on the `s3` module.
+- Login is `POST /api/v1/login` with `accessKey` and `secretKey` (`username` / `password` are aliases). The console returns a `token` cookie; later calls reuse it and re-login on 401/403.
+- `minio_api` path is relative to `/api/v1`, for example `/session`, `/buckets`, `/users`, `/policies`, `/groups`, `/service-accounts`, `/admin/info`.
+- GET is always allowed. POST, PUT, PATCH and DELETE require `allowWrite: true`.
+
+### Amazon S3 (`s3-aws`)
+
+- Separate from `s3` because AWS wants a regional endpoint (`https://s3.<region>.amazonaws.com`) and virtual-hosted URLs (`https://<bucket>.s3.<region>.amazonaws.com/<key>`). `baseUrl` is optional and defaults from `region`.
+- Tool paths stay path-style (`/bucket/key`); the module rewrites them. A bucket name containing a dot stays path-style, because the AWS wildcard certificate does not cover dotted names over TLS.
+- `sessionToken` is signed as `x-amz-security-token` for temporary credentials.
+- GET and HEAD always run. PUT, POST and DELETE require `allowWrite: true`.
 
 ### Environment variables
 

@@ -1,0 +1,15 @@
+# S3-compatible storage (MinIO, Ceph, Garage, …). Requests are signed with AWS SigV4 (path-style).
+# GET/HEAD are always allowed. PUT/POST/DELETE need allowWrite: true.
+# s3_usage calls the MinIO Admin API and needs a key with admin rights; a bucket-scoped
+# key can still use s3_ls_buckets and s3_api.
+id: s3-main
+enabled: true
+label: "S3"
+baseUrl: https://s3.example.com
+accessKey: change-me-access
+secretKey: change-me-secret
+region: us-east-1
+pathStyle: true
+allowWrite: false
+timeoutMs: 30000
+# tlsInsecure: true   # only for self-signed certs on a trusted LAN

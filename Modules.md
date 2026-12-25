@@ -2,7 +2,7 @@
 
 Every module follows the same shape: one YAML file per instance under `configs/mcp/<module>/`, plus a `<prefix>_api` passthrough tool (and curated helpers for some modules). Instance discovery for all modules goes through the single gateway tool `list_instances` (never returns secrets).
 
-- **26 active modules** — see [Active modules](#active-modules).
+- **29 active modules** — see [Active modules](#active-modules).
 - **Future ideas** — see [Future-List.md](Future-List.md).
 
 ## Contents
@@ -58,6 +58,9 @@ Three tools belong to the gateway itself, not to any module. They make no upstre
 | 24 | `mongo` | `configs/mcp/mongo/` | MongoDB driver v2 — find/aggregate/count/command, read-only by default, `allowWrite` opt-in | [`mongo-main.example.yaml`](configs/mcp/mongo/mongo-main.example.yaml) |
 | 25 | `sqlserver` | `configs/mcp/sqlserver/` | Microsoft SQL Server — read-only statement guard (pair with `db_datareader`), bound `@p1` args | [`sqlserver-main.example.yaml`](configs/mcp/sqlserver/sqlserver-main.example.yaml) |
 | 26 | `kuma` | `configs/mcp/kuma/` | Uptime Kuma — `/metrics` + `/api` (API key, username/password fallback) and Socket.IO (username/password, `allowWrite` for mutations) | [`kuma-main.example.yaml`](configs/mcp/kuma/kuma-main.example.yaml) |
+| 27 | `s3` | `configs/mcp/s3/` | S3-compatible storage (MinIO, Ceph, Garage, …) — AWS SigV4, path-style; GET/HEAD always, writes need `allowWrite` | [`s3-main.example.yaml`](configs/mcp/s3/s3-main.example.yaml) |
+| 28 | `s3-aws` | `configs/mcp/s3-aws/` | Amazon S3 — SigV4, virtual-hosted URLs, optional `sessionToken`; GET/HEAD always, writes need `allowWrite` | [`s3-aws-main.example.yaml`](configs/mcp/s3-aws/s3-aws-main.example.yaml) |
+| 29 | `minio` | `configs/mcp/minio/` | MinIO Console API (`/api/v1`, port 9001) — accessKey/secretKey login, session cookie; GET always, writes need `allowWrite` | [`minio-main.example.yaml`](configs/mcp/minio/minio-main.example.yaml) |
 
 Notes:
 
@@ -106,6 +109,9 @@ Most modules expose only the generic passthrough tool:
 | `mongo` | `mongo_query` |
 | `sqlserver` | `sqlserver_query` |
 | `kuma` | `kuma_status` (`source`: auto \| metrics \| socket), `kuma_api`, `kuma_socket` |
+| `s3` | `s3_ls_buckets`, `s3_usage`, `s3_api` |
+| `s3-aws` | `s3_aws_ls_buckets`, `s3_aws_api` |
+| `minio` | `minio_api` |
 
 `mcp_list_tools` discovers the tools of one upstream MCP server (name, description, inputSchema). `mcp_call` invokes one of them with an `arguments` object. The gateway keeps one pooled upstream connection per instance and reconnects when its config changes. `mcp_call` is never retried on failure, because the upstream tool may already have side effects.
 
@@ -164,6 +170,9 @@ The full flat list is pinned in [`internal/contract/tools.go`](internal/contract
 | `mongo` | `host`, `port` (27017), `database`, `username`, `password`, `authSource`, or `uri`; `allowWrite` (`false`), `maxRows` (500, cap 5000), `queryTimeoutMs` (30000) |
 | `sqlserver` | `host`, `port` (1433), `instance`, `database`, `username`, `password`, or `dsn`; `allowWrite` (`false`), `maxRows` (500, cap 5000), `queryTimeoutMs` (30000), `maxOpenConns` (4) |
 | `kuma` | `baseUrl` (e.g. `http://192.0.2.10:3001`), `apiKey` (`/metrics` + `/api`, tried first), `username` + `password` (Socket.IO, and HTTP fallback when the key is rejected) or `token` (JWT, 2FA, Socket.IO); `allowWrite` (`false`), `tlsInsecure`, `timeoutMs` (30000) |
+| `s3` | `baseUrl` (e.g. `https://s3.example.com`), `accessKey`, `secretKey`, `region` (default `us-east-1`), `pathStyle` (`true`; `false` is not supported yet), `allowWrite` (`false`), `tlsInsecure`; default `timeoutMs` 30000 |
+| `s3-aws` | `region` (default `us-east-1`; `baseUrl` defaults to `https://s3.<region>.amazonaws.com`), `accessKey`, `secretKey`, optional `sessionToken`, `pathStyle` (`false`, virtual-hosted), `allowWrite` (`false`), `tlsInsecure`; default `timeoutMs` 30000 |
+| `minio` | `baseUrl` (console, e.g. `http://192.0.2.10:9001`), `accessKey` (alias `username`), `secretKey` (alias `password`), `allowWrite` (`false`), `tlsInsecure`; default `timeoutMs` 30000 |
 
 Snake_case aliases exist for some keys for backward compatibility (e.g. `api_key` for `apiKey`, `key_file` for `keyFile`, `talosConfig` for `talosconfig`) — prefer the camelCase form in new files.
 

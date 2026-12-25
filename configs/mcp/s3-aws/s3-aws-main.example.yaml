@@ -1,0 +1,16 @@
+# Amazon S3. baseUrl is optional: when omitted it becomes
+# https://s3.<region>.amazonaws.com. Requests use virtual-hosted-style URLs
+# (bucket.s3.region.amazonaws.com). Bucket names with a dot fall back to path-style.
+# sessionToken is required for temporary credentials (STS / assumed roles).
+# GET/HEAD always run. PUT/POST/DELETE need allowWrite: true.
+id: s3-aws-main
+enabled: true
+label: "AWS S3"
+region: eu-west-1
+# baseUrl: https://s3.eu-west-1.amazonaws.com
+accessKey: change-me-access-key-id
+secretKey: change-me-secret-access-key
+# sessionToken: change-me-session-token
+pathStyle: false
+allowWrite: false
+timeoutMs: 30000

@@ -4,7 +4,7 @@ Candidate modules for the argo-mcp gateway. Each follows the current v2+ pattern
 
 Auth column: what the instance YAML stores. `Transport` column: `REST` = fits the current `internal/upstream` HTTP pattern; otherwise note what is special.
 
-> **Note:** the existing 26 modules (`mikrotik`, `cloudflare`, `arvan`, `gitlab`, `gitea`, `hetzner`, `hetzner-robot`, `proxmox`, `oracle`, `30nama`, `kubernetes`, `talos`, `netbird`, `vlogs`, `mcp`, `freepbx`, `npm`, `tailscale`, `headscale`, `cpanel`, `whm`, `pgsql`, `mysql`, `mongo`, `sqlserver`, `kuma`) are not repeated here.
+> **Note:** the existing 29 modules (`mikrotik`, `cloudflare`, `arvan`, `gitlab`, `gitea`, `hetzner`, `hetzner-robot`, `proxmox`, `oracle`, `30nama`, `kubernetes`, `talos`, `netbird`, `vlogs`, `mcp`, `freepbx`, `npm`, `tailscale`, `headscale`, `cpanel`, `whm`, `pgsql`, `mysql`, `mongo`, `sqlserver`, `kuma`, `s3`, `s3-aws`, `minio`) are not repeated here.
 
 ---
 
@@ -445,26 +445,6 @@ token: change-me-token
 timeoutMs: 30000
 ```
 
-### 27. minio
-
-- **What:** Buckets, objects, lifecycle rules, service accounts (S3 API).
-- **Why:** Self-hosted S3 — backup targets for the other modules.
-- **API:** S3 API (AWS SigV4 signing) or MinIO Admin API (`mc admin` endpoints).
-- **Auth:** `baseUrl`, `accessKey`, `secretKey`, optional `region`.
-- **Tools:** `minio_api` (+ curated `minio_ls_buckets`, `minio_usage`).
-- **Transport:** Special — AWS SigV4 request signing (small pure-Go helper, no SDK needed).
-
-```yaml
-id: minio-main
-enabled: true
-label: "MinIO"
-baseUrl: https://s3.example.com
-accessKey: change-me-access
-secretKey: change-me-secret
-region: us-east-1
-timeoutMs: 30000
-```
-
 ### 28. synology
 
 - **What:** DSM: tasks, shares, storage pools, cameras, Hyper Backup status.
@@ -584,11 +564,11 @@ timeoutMs: 30000
 
 ### 33. aws
 
-- **What:** EC2, Route53, S3, IAM read-only — the big three for infra Q&A.
+- **What:** EC2, Route53, IAM read-only. Amazon S3 is already the `s3-aws` module; generic S3-compatible servers are `s3`.
 - **API:** SigV4-signed REST per service; scoped IAM user or role.
 - **Auth:** `accessKey`, `secretKey`, `region` (+ optional `sessionToken`).
 - **Tools:** `aws_api` (+ curated `aws_ec2_ls`, `aws_route53_ls`).
-- **Transport:** Special — SigV4 signing helper shared with the MinIO module.
+- **Transport:** Special — reuse `internal/s3sig` (already used by `s3` and `s3-aws`).
 
 ```yaml
 id: aws-main
@@ -1823,7 +1803,7 @@ timeoutMs: 30000
 - `ssh` (29) — SSH exec client (key + password auth) + command allowlist
 - `unifi` (15), `pihole` (17), `wg-easy` (22), `n8n` (49) — login/session handshake (JWT/SID cookie), one shared helper covers all
 - `contabo` (35), `keycloak` (45) — OAuth2 client-credentials helper
-- `minio` (27), `aws` (33) — SigV4 signing helper
+- `aws` (33) — SigV4 helper already exists (`internal/s3sig`); remaining surface is EC2, Route53, IAM
 - `ovhcloud` (34) — OVH signature helper
 
 **Tier 3 — special transports, do last:**
@@ -1842,7 +1822,7 @@ timeoutMs: 30000
 - Session-cookie login + auto re-login → 3x-ui, s-ui, qbittorrent, pihole, synology, wg-easy, unifi
 - JWT login + refresh → marzban, argocd, bluesky (note: `internal/modules/npm` already implements JWT login + auto re-auth on 401 as a reference)
 - OAuth2 (client-credentials / refresh-token) → contabo, keycloak, x, reddit, youtube, google-workspace (note: `internal/modules/freepbx` already implements OAuth2 `client_credentials` token caching as a reference)
-- Request signing → aws/minio (SigV4), ovhcloud, aapanel
+- Request signing → ovhcloud, aapanel (note: `internal/s3sig` already implements AWS SigV4 for `s3`, `s3-aws`, and MinIO admin paths)
 - SSH client (key or password, `deviceType`) → ssh, SFTP, cisco, juniper, huawei
 - Read-only DB guard (`allowWrite`, `maxRows`, timeouts) → redis (note: `internal/sqlclient` already implements the SQL read-only guard for `pgsql`, `mysql`, `sqlserver`)
 

@@ -17,6 +17,7 @@ import (
 	"github.com/pcmehrdad/argo-mcp/internal/modules/kuma"
 	"github.com/pcmehrdad/argo-mcp/internal/modules/mcpproxy"
 	"github.com/pcmehrdad/argo-mcp/internal/modules/mikrotik"
+	"github.com/pcmehrdad/argo-mcp/internal/modules/minio"
 	"github.com/pcmehrdad/argo-mcp/internal/modules/mongo"
 	"github.com/pcmehrdad/argo-mcp/internal/modules/mysql"
 	"github.com/pcmehrdad/argo-mcp/internal/modules/nama"
@@ -25,6 +26,8 @@ import (
 	"github.com/pcmehrdad/argo-mcp/internal/modules/oracle"
 	"github.com/pcmehrdad/argo-mcp/internal/modules/pgsql"
 	"github.com/pcmehrdad/argo-mcp/internal/modules/proxmox"
+	"github.com/pcmehrdad/argo-mcp/internal/modules/s3"
+	"github.com/pcmehrdad/argo-mcp/internal/modules/s3aws"
 	"github.com/pcmehrdad/argo-mcp/internal/modules/sqlserver"
 	"github.com/pcmehrdad/argo-mcp/internal/modules/tailscale"
 	"github.com/pcmehrdad/argo-mcp/internal/modules/talos"
@@ -60,6 +63,9 @@ func New(configRoot string) *server.MCPServer {
 	mysql.Init(configRoot)
 	pgsql.Init(configRoot)
 	sqlserver.Init(configRoot)
+	s3.Init(configRoot)
+	s3aws.Init(configRoot)
+	minio.Init(configRoot)
 
 	s := server.NewMCPServer("argo-mcp", version.Version,
 		server.WithToolCapabilities(true),
@@ -92,6 +98,9 @@ func New(configRoot string) *server.MCPServer {
 	mysql.Register(s)
 	pgsql.Register(s)
 	sqlserver.Register(s)
+	s3.Register(s)
+	s3aws.Register(s)
+	minio.Register(s)
 
 	return s
 }

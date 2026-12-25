@@ -1,0 +1,13 @@
+# MinIO Console / panel (port 9001 by default), not the S3 API port 9000.
+# Login is the console access key and secret key. username/password are accepted as aliases.
+# GET is always allowed. POST/PUT/PATCH/DELETE need allowWrite: true.
+# Object bytes belong to the s3 module (port 9000).
+id: minio-main
+enabled: true
+label: "MinIO Console"
+baseUrl: http://192.0.2.10:9001
+accessKey: change-me-access
+secretKey: change-me-secret
+allowWrite: false
+timeoutMs: 30000
+# tlsInsecure: true

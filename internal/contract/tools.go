@@ -45,6 +45,12 @@ var ExpectedToolNames = []string{
 	"kuma_status",
 	"kuma_api",
 	"kuma_socket",
+	"s3_ls_buckets",
+	"s3_usage",
+	"s3_api",
+	"s3_aws_ls_buckets",
+	"s3_aws_api",
+	"minio_api",
 }
 
 // HealthBody is GET /health JSON.
@@ -109,6 +115,9 @@ var ActiveModuleIDs = []string{
 	"mongo",
 	"sqlserver",
 	"kuma",
+	"s3",
+	"s3-aws",
+	"minio",
 }
 
 // REST tool success envelopes (generic *_api tools).
