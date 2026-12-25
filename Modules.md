@@ -2,7 +2,7 @@
 
 Every module follows the same shape: one YAML file per instance under `configs/mcp/<module>/`, plus a `<prefix>_api` passthrough tool (and curated helpers for some modules). Instance discovery for all modules goes through the single gateway tool `list_instances` (never returns secrets).
 
-- **21 active modules** — see [Active modules](#active-modules).
+- **25 active modules** — see [Active modules](#active-modules).
 - **Future ideas** — see [Future-List.md](Future-List.md).
 
 ## Contents
@@ -53,6 +53,10 @@ Three tools belong to the gateway itself, not to any module. They make no upstre
 | 19 | `headscale` | `configs/mcp/headscale/` | Headscale REST API v1 — Bearer API key (`headscale apikeys create`) | [`headscale-main.example.yaml`](configs/mcp/headscale/headscale-main.example.yaml) |
 | 20 | `cpanel` | `configs/mcp/cpanel/` | cPanel UAPI, account-scoped (`/execute/<Module>/<Function>`) — API token per account | [`cpanel-account.example.yaml`](configs/mcp/cpanel/cpanel-account.example.yaml) |
 | 21 | `whm` | `configs/mcp/whm/` | WHM API 1, server-scoped (`/json-api/<function>`) — API token or `accessHash` | [`whm-main.example.yaml`](configs/mcp/whm/whm-main.example.yaml) |
+| 22 | `pgsql` | `configs/mcp/pgsql/` | PostgreSQL via `pgx` — read-only by default, bound `$1` args, `allowWrite` opt-in | [`pgsql-main.example.yaml`](configs/mcp/pgsql/pgsql-main.example.yaml) |
+| 23 | `mysql` | `configs/mcp/mysql/` | MySQL / MariaDB — read-only by default (+ session `transaction_read_only`), bound `?` args | [`mysql-main.example.yaml`](configs/mcp/mysql/mysql-main.example.yaml) |
+| 24 | `mongo` | `configs/mcp/mongo/` | MongoDB driver v2 — find/aggregate/count/command, read-only by default, `allowWrite` opt-in | [`mongo-main.example.yaml`](configs/mcp/mongo/mongo-main.example.yaml) |
+| 25 | `sqlserver` | `configs/mcp/sqlserver/` | Microsoft SQL Server — read-only statement guard (pair with `db_datareader`), bound `@p1` args | [`sqlserver-main.example.yaml`](configs/mcp/sqlserver/sqlserver-main.example.yaml) |
 
 Notes:
 
@@ -96,6 +100,10 @@ Most modules expose only the generic passthrough tool:
 | `headscale` | `headscale_api` |
 | `cpanel` | `cpanel_api` |
 | `whm` | `whm_api` |
+| `pgsql` | `pgsql_query` |
+| `mysql` | `mysql_query` |
+| `mongo` | `mongo_query` |
+| `sqlserver` | `sqlserver_query` |
 
 `mcp_list_tools` discovers the tools of one upstream MCP server (name, description, inputSchema). `mcp_call` invokes one of them with an `arguments` object. The gateway keeps one pooled upstream connection per instance and reconnects when its config changes. `mcp_call` is never retried on failure, because the upstream tool may already have side effects.
 
@@ -149,6 +157,10 @@ The full flat list is pinned in [`internal/contract/tools.go`](internal/contract
 | `headscale` | `baseUrl` (alias `url`, e.g. `https://hs.example.com/api/v1`), `apiToken` (alias `token`/`apiKey`, Bearer), `tlsInsecure`; default `timeoutMs` 30000 |
 | `cpanel` | `baseUrl` (alias `url`, e.g. `https://example.com:2083`), `username`, `apiToken` (alias `token`), `tlsInsecure`; default `timeoutMs` 30000. Auth header: `Authorization: cpanel <user>:<token>` |
 | `whm` | `baseUrl` (alias `url`, e.g. `https://host.example.com:2087`), `username` (`root` or reseller), `apiToken` (alias `token`) **or** `accessHash`, `tlsInsecure`; default `timeoutMs` 30000. Auth header: `Authorization: whm <user>:<token>` (or `WHM <user>:<hash>` with `accessHash`) |
+| `pgsql` | `host`, `port` (5432), `database`, `username`, `password`, `sslMode` (`prefer`), or `dsn`; `allowWrite` (`false`), `maxRows` (500, cap 5000), `queryTimeoutMs` (30000), `maxOpenConns` (4) |
+| `mysql` | `host`, `port` (3306), `database`, `username`, `password`, `sslMode` (`preferred`), or `dsn`; `allowWrite` (`false`), `maxRows` (500, cap 5000), `queryTimeoutMs` (30000), `maxOpenConns` (4) |
+| `mongo` | `host`, `port` (27017), `database`, `username`, `password`, `authSource`, or `uri`; `allowWrite` (`false`), `maxRows` (500, cap 5000), `queryTimeoutMs` (30000) |
+| `sqlserver` | `host`, `port` (1433), `instance`, `database`, `username`, `password`, or `dsn`; `allowWrite` (`false`), `maxRows` (500, cap 5000), `queryTimeoutMs` (30000), `maxOpenConns` (4) |
 
 Snake_case aliases exist for some keys for backward compatibility (e.g. `api_key` for `apiKey`, `key_file` for `keyFile`, `talosConfig` for `talosconfig`) — prefer the camelCase form in new files.
 

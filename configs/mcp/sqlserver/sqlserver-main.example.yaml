@@ -1,0 +1,17 @@
+# Microsoft SQL Server through go-mssqldb. Read-only is enforced by the statement guard; SQL Server
+# has no session read-only mode, so pair read-only instances with a db_datareader login.
+# Bind values with @p1, @p2 … in args.
+id: sqlserver-example
+enabled: true
+label: "SQL Server app-db"
+host: 192.0.2.15
+port: 1433
+instance: ""             # named instance, e.g. SQLEXPRESS (leave empty for default)
+database: appdb
+username: mcp_readonly
+password: change-me
+# dsn: "sqlserver://user:pass@host:1433?database=appdb"   # overrides the fields above
+allowWrite: false
+maxRows: 500
+queryTimeoutMs: 30000
+maxOpenConns: 4

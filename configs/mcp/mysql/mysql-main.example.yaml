@@ -1,0 +1,17 @@
+# MySQL / MariaDB through go-sql-driver/mysql. Read-only by default; read-only instances also
+# run with session transaction_read_only=1 so a missed guard still cannot write.
+# Bind values with ? placeholders in args.
+id: mysql-example
+enabled: true
+label: "MySQL app-db"
+host: 192.0.2.13
+port: 3306
+database: appdb
+username: mcp_readonly
+password: change-me
+sslMode: preferred       # false/disable | preferred | true/require | skip-verify
+# dsn: "user:pass@tcp(host:3306)/db?parseTime=true"   # overrides the fields above
+allowWrite: false
+maxRows: 500
+queryTimeoutMs: 30000
+maxOpenConns: 4

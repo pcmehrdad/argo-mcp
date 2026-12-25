@@ -16,11 +16,15 @@ import (
 	"github.com/pcmehrdad/argo-mcp/internal/modules/kubernetes"
 	"github.com/pcmehrdad/argo-mcp/internal/modules/mcpproxy"
 	"github.com/pcmehrdad/argo-mcp/internal/modules/mikrotik"
+	"github.com/pcmehrdad/argo-mcp/internal/modules/mongo"
+	"github.com/pcmehrdad/argo-mcp/internal/modules/mysql"
 	"github.com/pcmehrdad/argo-mcp/internal/modules/nama"
 	"github.com/pcmehrdad/argo-mcp/internal/modules/netbird"
 	"github.com/pcmehrdad/argo-mcp/internal/modules/npm"
 	"github.com/pcmehrdad/argo-mcp/internal/modules/oracle"
+	"github.com/pcmehrdad/argo-mcp/internal/modules/pgsql"
 	"github.com/pcmehrdad/argo-mcp/internal/modules/proxmox"
+	"github.com/pcmehrdad/argo-mcp/internal/modules/sqlserver"
 	"github.com/pcmehrdad/argo-mcp/internal/modules/tailscale"
 	"github.com/pcmehrdad/argo-mcp/internal/modules/talos"
 	"github.com/pcmehrdad/argo-mcp/internal/modules/vlogs"
@@ -50,6 +54,10 @@ func New(configRoot string) *server.MCPServer {
 	headscale.Init(configRoot)
 	cpanel.Init(configRoot)
 	whm.Init(configRoot)
+	mongo.Init(configRoot)
+	mysql.Init(configRoot)
+	pgsql.Init(configRoot)
+	sqlserver.Init(configRoot)
 
 	s := server.NewMCPServer("argo-mcp", version.Version,
 		server.WithToolCapabilities(true),
@@ -77,6 +85,10 @@ func New(configRoot string) *server.MCPServer {
 	headscale.Register(s)
 	cpanel.Register(s)
 	whm.Register(s)
+	mongo.Register(s)
+	mysql.Register(s)
+	pgsql.Register(s)
+	sqlserver.Register(s)
 
 	return s
 }

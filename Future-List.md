@@ -4,7 +4,7 @@ Candidate modules for the argo-mcp gateway. Each follows the current v2+ pattern
 
 Auth column: what the instance YAML stores. `Transport` column: `REST` = fits the current `internal/upstream` HTTP pattern; otherwise note what is special.
 
-> **Note:** the existing 21 modules (`mikrotik`, `cloudflare`, `arvan`, `gitlab`, `gitea`, `hetzner`, `hetzner-robot`, `proxmox`, `oracle`, `30nama`, `kubernetes`, `talos`, `netbird`, `vlogs`, `mcp`, `freepbx`, `npm`, `tailscale`, `headscale`, `cpanel`, `whm`) are not repeated here.
+> **Note:** the existing 25 modules (`mikrotik`, `cloudflare`, `arvan`, `gitlab`, `gitea`, `hetzner`, `hetzner-robot`, `proxmox`, `oracle`, `30nama`, `kubernetes`, `talos`, `netbird`, `vlogs`, `mcp`, `freepbx`, `npm`, `tailscale`, `headscale`, `cpanel`, `whm`, `pgsql`, `mysql`, `mongo`, `sqlserver`) are not repeated here.
 
 ---
 
@@ -1595,51 +1595,6 @@ timeoutMs: 30000
 
 ## Databases
 
-### 88. postgres
-
-- **What:** Run SQL queries, list schemas/tables, explain plans, check slow queries (`pg_stat_statements`), locks, replication lag.
-- **API:** Native protocol via `github.com/jackc/pgx/v5`. Read-only by default: every session runs `SET default_transaction_read_only = on`; `maxRows` caps result size.
-- **Auth:** `dsn` (or `host`, `port`, `user`, `password`, `database`, `sslmode`), `readOnly` (default `true`), `maxRows`.
-- **Tools:** `postgres_query`, `postgres_schema`.
-- **Transport:** Special — database driver.
-
-```yaml
-id: pg-main
-enabled: true
-label: "Postgres main"
-host: 192.0.2.36
-port: 5432
-user: mcp_ro
-password: change-me-password
-database: app
-sslmode: prefer
-readOnly: true
-maxRows: 500
-timeoutMs: 15000
-```
-
-### 89. mysql
-
-- **What:** Same scope as Postgres for MySQL / MariaDB (processlist, slow queries, table sizes).
-- **API:** `github.com/go-sql-driver/mysql`; read-only via `SET SESSION TRANSACTION READ ONLY` plus a read-only DB user.
-- **Auth:** `host`, `port`, `user`, `password`, `database`, `readOnly`, `maxRows`.
-- **Tools:** `mysql_query`, `mysql_schema`.
-- **Transport:** Special — database driver.
-
-```yaml
-id: mysql-main
-enabled: true
-label: "MySQL main"
-host: 192.0.2.37
-port: 3306
-user: mcp_ro
-password: change-me-password
-database: app
-readOnly: true
-maxRows: 500
-timeoutMs: 15000
-```
-
 ### 90. redis
 
 - **What:** `INFO`, key scan, `GET`/`HGETALL`/`TTL`, memory usage, slowlog, pub/sub peek.
@@ -1657,24 +1612,6 @@ password: change-me-password
 db: 0
 allowedCommands: [INFO, SCAN, GET, HGETALL, TTL, TYPE, SLOWLOG, MEMORY]
 timeoutMs: 5000
-```
-
-### 91. mongodb
-
-- **What:** List databases/collections, `find`, `aggregate`, `countDocuments`, indexes, server status.
-- **API:** `go.mongodb.org/mongo-driver/v2`; read-only tools only by default.
-- **Auth:** `uri` (`mongodb://` or `mongodb+srv://`), `readOnly`, `maxDocs`.
-- **Tools:** `mongo_find`, `mongo_aggregate`, `mongo_schema`.
-- **Transport:** Special — database driver.
-
-```yaml
-id: mongo-main
-enabled: true
-label: "MongoDB"
-uri: mongodb://mcp_ro:change-me@192.0.2.39:27017/?authSource=admin
-readOnly: true
-maxDocs: 200
-timeoutMs: 15000
 ```
 
 ## Email
@@ -1918,7 +1855,7 @@ timeoutMs: 30000
 
 - **Tier 1 (pure REST, static auth):** `http` (52), `telegram-bot` (60, Bale/Eitaa via `baseUrl`/`flavor`), `remnawave` (55), `hiddify` (56), `arr` (97), `immich` (98), `jellyfin` (96), `mailcow` (93), `porkbun` (87), `meraki` (76), `fortigate` (77), `plesk` (81), `notion` (100), `stripe` (102), `discord` (66), `slack` (67), `mattermost` (68), `mastodon` (70)
 - **Tier 2 (login/session or signature helper):** `3x-ui` (53) + `s-ui` (57) — cookie session; `marzban` (54) — JWT login; `qbittorrent` (94) — SID cookie; `aria2` (95) — JSON-RPC token; `outline` (59) — cert pinning; `bluesky` (71) — session JWT; `aapanel` (82) — md5 signature; `hestiacp` (83), `virtualizor` (84), `whmcs` (85), `directadmin` (80) — form/query auth; `namecheap` (86) — XML; `x` (62), `reddit` (69), `youtube` (64), `google-workspace` (99) — OAuth2 refresh helper; `instagram` (63), `whatsapp-cloud` (65) — Graph API token
-- **Tier 3 (special transports):** `xray-core` (58) — gRPC; `ftp` (72); `webdav` (73) — custom HTTP verbs; `rclone` (74); `cisco` (75) / `juniper` (78) — SSH interactive shell + `deviceType`, NETCONF; `snmp` (79) — UDP; `postgres` (88), `mysql` (89), `redis` (90), `mongodb` (91) — DB drivers; `mail` (92) — IMAP/SMTP; `telegram-user` (61) — MTProto; `ollama` (101) — long timeouts/streaming
+- **Tier 3 (special transports):** `xray-core` (58) — gRPC; `ftp` (72); `webdav` (73) — custom HTTP verbs; `rclone` (74); `cisco` (75) / `juniper` (78) — SSH interactive shell + `deviceType`, NETCONF; `snmp` (79) — UDP; `redis` (90) — DB driver; `mail` (92) — IMAP/SMTP; `telegram-user` (61) — MTProto; `ollama` (101) — long timeouts/streaming
 
 **Shared helpers that unlock many modules at once:**
 
@@ -1927,7 +1864,7 @@ timeoutMs: 30000
 - OAuth2 (client-credentials / refresh-token) → contabo, keycloak, x, reddit, youtube, google-workspace (note: `internal/modules/freepbx` already implements OAuth2 `client_credentials` token caching as a reference)
 - Request signing → aws/minio (SigV4), ovhcloud, aapanel
 - SSH client (key or password, `deviceType`) → ssh, SFTP, cisco, juniper, huawei
-- Read-only DB guard (`readOnly`, `maxRows`, timeouts) → postgres, mysql, redis, mongodb
+- Read-only DB guard (`allowWrite`, `maxRows`, timeouts) → redis (note: `internal/sqlclient` already implements the SQL read-only guard for `pgsql`, `mysql`, `sqlserver`)
 
 **Composite cross-module tools (after Tier 1):**
 

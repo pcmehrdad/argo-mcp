@@ -15,11 +15,15 @@ import (
 	"github.com/pcmehrdad/argo-mcp/internal/modules/kubernetes"
 	"github.com/pcmehrdad/argo-mcp/internal/modules/mcpproxy"
 	"github.com/pcmehrdad/argo-mcp/internal/modules/mikrotik"
+	"github.com/pcmehrdad/argo-mcp/internal/modules/mongo"
+	"github.com/pcmehrdad/argo-mcp/internal/modules/mysql"
 	"github.com/pcmehrdad/argo-mcp/internal/modules/nama"
 	"github.com/pcmehrdad/argo-mcp/internal/modules/netbird"
 	"github.com/pcmehrdad/argo-mcp/internal/modules/npm"
 	"github.com/pcmehrdad/argo-mcp/internal/modules/oracle"
+	"github.com/pcmehrdad/argo-mcp/internal/modules/pgsql"
 	"github.com/pcmehrdad/argo-mcp/internal/modules/proxmox"
+	"github.com/pcmehrdad/argo-mcp/internal/modules/sqlserver"
 	"github.com/pcmehrdad/argo-mcp/internal/modules/tailscale"
 	"github.com/pcmehrdad/argo-mcp/internal/modules/talos"
 	"github.com/pcmehrdad/argo-mcp/internal/modules/vlogs"
@@ -53,6 +57,10 @@ func Ready() []appserver.ModuleStatus {
 		{"headscale", count(headscale.ListPublic)},
 		{"cpanel", count(cpanel.ListPublic)},
 		{"whm", count(whm.ListPublic)},
+		{"mongo", count(mongo.ListPublic)},
+		{"mysql", count(mysql.ListPublic)},
+		{"pgsql", count(pgsql.ListPublic)},
+		{"sqlserver", count(sqlserver.ListPublic)},
 	}
 	out := make([]appserver.ModuleStatus, 0, len(checks))
 	for _, c := range checks {

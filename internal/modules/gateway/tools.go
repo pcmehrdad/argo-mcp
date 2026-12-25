@@ -23,11 +23,15 @@ import (
 	"github.com/pcmehrdad/argo-mcp/internal/modules/kubernetes"
 	"github.com/pcmehrdad/argo-mcp/internal/modules/mcpproxy"
 	"github.com/pcmehrdad/argo-mcp/internal/modules/mikrotik"
+	"github.com/pcmehrdad/argo-mcp/internal/modules/mongo"
+	"github.com/pcmehrdad/argo-mcp/internal/modules/mysql"
 	"github.com/pcmehrdad/argo-mcp/internal/modules/nama"
 	"github.com/pcmehrdad/argo-mcp/internal/modules/netbird"
 	"github.com/pcmehrdad/argo-mcp/internal/modules/npm"
 	"github.com/pcmehrdad/argo-mcp/internal/modules/oracle"
+	"github.com/pcmehrdad/argo-mcp/internal/modules/pgsql"
 	"github.com/pcmehrdad/argo-mcp/internal/modules/proxmox"
+	"github.com/pcmehrdad/argo-mcp/internal/modules/sqlserver"
 	"github.com/pcmehrdad/argo-mcp/internal/modules/tailscale"
 	"github.com/pcmehrdad/argo-mcp/internal/modules/talos"
 	"github.com/pcmehrdad/argo-mcp/internal/modules/vlogs"
@@ -63,6 +67,10 @@ func activeModules() []moduleEntry {
 		{"headscale", "Headscale REST API v1 (Bearer API key). Tool: headscale_api", wrapList(headscale.ListPublic)},
 		{"cpanel", "cPanel UAPI (account-scoped, cpanel token). Tool: cpanel_api", wrapList(cpanel.ListPublic)},
 		{"whm", "WHM API 1 (server-scoped, whm token or accessHash). Tool: whm_api", wrapList(whm.ListPublic)},
+		{"pgsql", "PostgreSQL queries (pgx), read-only by default with allowWrite opt-in. Tool: pgsql_query", wrapList(pgsql.ListPublic)},
+		{"mysql", "MySQL/MariaDB queries, read-only by default with allowWrite opt-in. Tool: mysql_query", wrapList(mysql.ListPublic)},
+		{"mongo", "MongoDB operations (find/aggregate/count/command, writes with allowWrite). Tool: mongo_query", wrapList(mongo.ListPublic)},
+		{"sqlserver", "Microsoft SQL Server queries, read-only by default with allowWrite opt-in. Tool: sqlserver_query", wrapList(sqlserver.ListPublic)},
 	}
 }
 
@@ -118,7 +126,7 @@ func Register(s *server.MCPServer) {
 	})
 
 	s.AddTool(mcp.NewTool("list_instances",
-		mcp.WithDescription("List configured instances (ids/labels/endpoints only — secrets are never returned). Pass module to filter (e.g. mikrotik, proxmox, cloudflare, kubernetes, talos, netbird, vlogs, mcp, freepbx, npm, tailscale, headscale, cpanel, whm, hetzner, hetzner-robot, gitlab, gitea, arvan, oracle, 30nama), or omit for all modules."),
+		mcp.WithDescription("List configured instances (ids/labels/endpoints only — secrets are never returned). Pass module to filter (e.g. mikrotik, proxmox, cloudflare, kubernetes, talos, netbird, vlogs, mcp, freepbx, npm, tailscale, headscale, cpanel, whm, pgsql, mysql, mongo, sqlserver, hetzner, hetzner-robot, gitlab, gitea, arvan, oracle, 30nama), or omit for all modules."),
 		mcp.WithString("module", mcp.Description("Optional module id to filter by")),
 	), func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 		mod := strings.ToLower(strings.TrimSpace(mcputil.ArgString(req.GetArguments(), "module")))

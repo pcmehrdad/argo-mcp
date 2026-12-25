@@ -1,6 +1,7 @@
 package mcputil
 
 import (
+	"fmt"
 	"time"
 
 	"github.com/mark3labs/mcp-go/mcp"
@@ -92,4 +93,17 @@ func ArgStringSlice(args map[string]any, key string) []string {
 		}
 	}
 	return out
+}
+
+// ArgAnySlice returns a JSON array argument as []any (bound as SQL/driver parameters).
+func ArgAnySlice(args map[string]any, key string) ([]any, error) {
+	v, ok := args[key]
+	if !ok || v == nil {
+		return nil, nil
+	}
+	arr, ok := v.([]any)
+	if !ok {
+		return nil, fmt.Errorf("argument %q must be an array", key)
+	}
+	return arr, nil
 }

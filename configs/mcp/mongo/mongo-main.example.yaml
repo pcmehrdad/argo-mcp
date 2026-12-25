@@ -1,0 +1,15 @@
+# MongoDB through the official driver v2. Read-only by default (find/findOne/aggregate/count/
+# distinct/listCollections/listDatabases/command); writes need allowWrite: true.
+id: mongo-example
+enabled: true
+label: "MongoDB app"
+# uri: "mongodb://user:pass@host:27017/?replicaSet=rs0&authSource=admin"   # overrides below
+host: 192.0.2.14
+port: 27017
+database: appdb
+username: mcp_readonly
+password: change-me
+authSource: appdb
+allowWrite: false
+maxRows: 500
+queryTimeoutMs: 30000

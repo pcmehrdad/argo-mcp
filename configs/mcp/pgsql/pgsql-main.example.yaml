@@ -1,0 +1,16 @@
+# PostgreSQL through pgx. Read-only by default: only SELECT/WITH/SHOW/EXPLAIN/DESCRIBE run,
+# writes need allowWrite: true. Bind values with $1, $2 … in args, never string interpolation.
+id: pgsql-example
+enabled: true
+label: "PostgreSQL app-db"
+host: 192.0.2.12
+port: 5432
+database: appdb
+username: mcp_readonly
+password: change-me
+sslMode: prefer          # disable | prefer | require | verify-ca | verify-full
+# dsn: "postgres://user:pass@host:5432/db?sslmode=require"   # overrides host/port/database/…
+allowWrite: false        # true = allow INSERT/UPDATE/DELETE/DDL through pgsql_query
+maxRows: 500             # per-call cap (hard ceiling 5000)
+queryTimeoutMs: 30000
+maxOpenConns: 4

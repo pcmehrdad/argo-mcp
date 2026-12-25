@@ -8,7 +8,7 @@ A single-tenant **MCP gateway** written in Go. It exposes your infrastructure AP
 
 ## Features
 
-- **One endpoint, many backends:** 21 modules, each supporting multiple instances (e.g. several MikroTik routers or Proxmox nodes).
+- **One endpoint, many backends:** 25 modules, each supporting multiple instances (e.g. several MikroTik routers or Proxmox nodes).
 - **Drop-in YAML configs:** one file per instance under `configs/mcp/<module>/`, hot-reloaded every 2s — no restart needed.
 - **Fault-isolated loading:** a broken file is skipped with a warning; other instances keep working.
 - **Audit log:** every call is written to `audit.jsonl` with secrets redacted.
@@ -86,6 +86,7 @@ Each module reads its instances from `configs/mcp/<dir>/*.yaml` and exposes `<pr
 | Reverse proxy | `npm` — Nginx Proxy Manager REST API with JWT auto re-login (`npm_api`) |
 | Mesh VPN | `tailscale` (Tailscale Cloud API v2), `headscale` (self-hosted Headscale API v1) |
 | Hosting panels | `cpanel` — cPanel UAPI, account-scoped token (`cpanel_api`); `whm` — WHM API 1, server-scoped (`whm_api`) |
+| Databases | `pgsql` (`pgsql_query`), `mysql` (`mysql_query`), `mongo` (`mongo_query`), `sqlserver` (`sqlserver_query`) — read-only by default, bound parameters, `allowWrite: true` opt-in |
 | Other | `30nama` (also `30nama_search`, `30nama_title`, `30nama_downloads`) |
 
 Full inventory — every module, its tools, config keys and example file — lives in **[Modules.md](Modules.md)**. Candidate future modules are in **[Future-List.md](Future-List.md)**.

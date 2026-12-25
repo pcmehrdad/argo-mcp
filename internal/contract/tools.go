@@ -38,6 +38,10 @@ var ExpectedToolNames = []string{
 	"headscale_api",
 	"cpanel_api",
 	"whm_api",
+	"pgsql_query",
+	"mysql_query",
+	"mongo_query",
+	"sqlserver_query",
 }
 
 // HealthBody is GET /health JSON.
@@ -97,6 +101,10 @@ var ActiveModuleIDs = []string{
 	"headscale",
 	"cpanel",
 	"whm",
+	"pgsql",
+	"mysql",
+	"mongo",
+	"sqlserver",
 }
 
 // REST tool success envelopes (generic *_api tools).
