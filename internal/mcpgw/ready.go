@@ -5,6 +5,7 @@ import (
 
 	"github.com/pcmehrdad/argo-mcp/internal/modules/arvan"
 	"github.com/pcmehrdad/argo-mcp/internal/modules/cloudflare"
+	"github.com/pcmehrdad/argo-mcp/internal/modules/cpanel"
 	"github.com/pcmehrdad/argo-mcp/internal/modules/freepbx"
 	"github.com/pcmehrdad/argo-mcp/internal/modules/gitea"
 	"github.com/pcmehrdad/argo-mcp/internal/modules/gitlab"
@@ -22,6 +23,7 @@ import (
 	"github.com/pcmehrdad/argo-mcp/internal/modules/tailscale"
 	"github.com/pcmehrdad/argo-mcp/internal/modules/talos"
 	"github.com/pcmehrdad/argo-mcp/internal/modules/vlogs"
+	"github.com/pcmehrdad/argo-mcp/internal/modules/whm"
 )
 
 // Ready probes each module's config cache (cheap with the 2s TTL).
@@ -49,6 +51,8 @@ func Ready() []appserver.ModuleStatus {
 		{"npm", count(npm.ListPublic)},
 		{"tailscale", count(tailscale.ListPublic)},
 		{"headscale", count(headscale.ListPublic)},
+		{"cpanel", count(cpanel.ListPublic)},
+		{"whm", count(whm.ListPublic)},
 	}
 	out := make([]appserver.ModuleStatus, 0, len(checks))
 	for _, c := range checks {

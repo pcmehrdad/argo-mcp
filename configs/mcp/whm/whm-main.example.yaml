@@ -1,0 +1,11 @@
+# WHM API 1 (server-scoped, /json-api/<function>, api.version=1).
+# Copy to whm-main.yaml (not .example). Create token in WHM → Manage API Tokens.
+id: whm-main
+enabled: true
+label: "WHM root"
+baseUrl: https://host.example.com:2087
+username: root
+apiToken: change-me-whm-token
+# accessHash: change-me-remote-access-key   # alternative to apiToken
+timeoutMs: 30000
+# tlsInsecure: true   # only for self-signed certs on a trusted LAN

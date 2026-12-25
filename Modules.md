@@ -2,7 +2,7 @@
 
 Every module follows the same shape: one YAML file per instance under `configs/mcp/<module>/`, plus a `<prefix>_api` passthrough tool (and curated helpers for some modules). Instance discovery for all modules goes through the single gateway tool `list_instances` (never returns secrets).
 
-- **19 active modules** — see [Active modules](#active-modules).
+- **21 active modules** — see [Active modules](#active-modules).
 - **Future ideas** — see [Future-List.md](Future-List.md).
 
 ## Contents
@@ -51,6 +51,8 @@ Three tools belong to the gateway itself, not to any module. They make no upstre
 | 17 | `npm` | `configs/mcp/npm/` | Nginx Proxy Manager REST API — email/password login with JWT auto re-auth | [`npm-main.example.yaml`](configs/mcp/npm/npm-main.example.yaml) |
 | 18 | `tailscale` | `configs/mcp/tailscale/` | Tailscale Cloud REST API v2 — Bearer API token | [`tailscale-main.example.yaml`](configs/mcp/tailscale/tailscale-main.example.yaml) |
 | 19 | `headscale` | `configs/mcp/headscale/` | Headscale REST API v1 — Bearer API key (`headscale apikeys create`) | [`headscale-main.example.yaml`](configs/mcp/headscale/headscale-main.example.yaml) |
+| 20 | `cpanel` | `configs/mcp/cpanel/` | cPanel UAPI, account-scoped (`/execute/<Module>/<Function>`) — API token per account | [`cpanel-account.example.yaml`](configs/mcp/cpanel/cpanel-account.example.yaml) |
+| 21 | `whm` | `configs/mcp/whm/` | WHM API 1, server-scoped (`/json-api/<function>`) — API token or `accessHash` | [`whm-main.example.yaml`](configs/mcp/whm/whm-main.example.yaml) |
 
 Notes:
 
@@ -92,6 +94,8 @@ Most modules expose only the generic passthrough tool:
 | `npm` | `npm_api` |
 | `tailscale` | `tailscale_api` |
 | `headscale` | `headscale_api` |
+| `cpanel` | `cpanel_api` |
+| `whm` | `whm_api` |
 
 `mcp_list_tools` discovers the tools of one upstream MCP server (name, description, inputSchema). `mcp_call` invokes one of them with an `arguments` object. The gateway keeps one pooled upstream connection per instance and reconnects when its config changes. `mcp_call` is never retried on failure, because the upstream tool may already have side effects.
 
@@ -143,6 +147,8 @@ The full flat list is pinned in [`internal/contract/tools.go`](internal/contract
 | `npm` | `baseUrl` (alias `url`, e.g. `http://192.0.2.10:81`; `/api` suffix accepted), `email`, `password` (JWT login, re-auth on 401), `tlsInsecure`; default `timeoutMs` 60000 |
 | `tailscale` | `apiToken` (alias `token`, Bearer), optional `tailnet` metadata, optional `baseUrl` (default `https://api.tailscale.com/api/v2`); default `timeoutMs` 30000 |
 | `headscale` | `baseUrl` (alias `url`, e.g. `https://hs.example.com/api/v1`), `apiToken` (alias `token`/`apiKey`, Bearer), `tlsInsecure`; default `timeoutMs` 30000 |
+| `cpanel` | `baseUrl` (alias `url`, e.g. `https://example.com:2083`), `username`, `apiToken` (alias `token`), `tlsInsecure`; default `timeoutMs` 30000. Auth header: `Authorization: cpanel <user>:<token>` |
+| `whm` | `baseUrl` (alias `url`, e.g. `https://host.example.com:2087`), `username` (`root` or reseller), `apiToken` (alias `token`) **or** `accessHash`, `tlsInsecure`; default `timeoutMs` 30000. Auth header: `Authorization: whm <user>:<token>` (or `WHM <user>:<hash>` with `accessHash`) |
 
 Snake_case aliases exist for some keys for backward compatibility (e.g. `api_key` for `apiKey`, `key_file` for `keyFile`, `talosConfig` for `talosconfig`) — prefer the camelCase form in new files.
 

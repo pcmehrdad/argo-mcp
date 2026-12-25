@@ -13,6 +13,7 @@ import (
 	"github.com/pcmehrdad/argo-mcp/internal/mcputil"
 	"github.com/pcmehrdad/argo-mcp/internal/modules/arvan"
 	"github.com/pcmehrdad/argo-mcp/internal/modules/cloudflare"
+	"github.com/pcmehrdad/argo-mcp/internal/modules/cpanel"
 	"github.com/pcmehrdad/argo-mcp/internal/modules/freepbx"
 	"github.com/pcmehrdad/argo-mcp/internal/modules/gitea"
 	"github.com/pcmehrdad/argo-mcp/internal/modules/gitlab"
@@ -30,6 +31,7 @@ import (
 	"github.com/pcmehrdad/argo-mcp/internal/modules/tailscale"
 	"github.com/pcmehrdad/argo-mcp/internal/modules/talos"
 	"github.com/pcmehrdad/argo-mcp/internal/modules/vlogs"
+	"github.com/pcmehrdad/argo-mcp/internal/modules/whm"
 )
 
 type moduleEntry struct {
@@ -59,6 +61,8 @@ func activeModules() []moduleEntry {
 		{"npm", "Nginx Proxy Manager REST API (JWT). Tool: npm_api", wrapList(npm.ListPublic)},
 		{"tailscale", "Tailscale Cloud REST API v2 (Bearer). Tool: tailscale_api", wrapList(tailscale.ListPublic)},
 		{"headscale", "Headscale REST API v1 (Bearer API key). Tool: headscale_api", wrapList(headscale.ListPublic)},
+		{"cpanel", "cPanel UAPI (account-scoped, cpanel token). Tool: cpanel_api", wrapList(cpanel.ListPublic)},
+		{"whm", "WHM API 1 (server-scoped, whm token or accessHash). Tool: whm_api", wrapList(whm.ListPublic)},
 	}
 }
 
@@ -114,7 +118,7 @@ func Register(s *server.MCPServer) {
 	})
 
 	s.AddTool(mcp.NewTool("list_instances",
-		mcp.WithDescription("List configured instances (ids/labels/endpoints only — secrets are never returned). Pass module to filter (e.g. mikrotik, proxmox, cloudflare, kubernetes, talos, netbird, vlogs, mcp, freepbx, npm, tailscale, headscale, hetzner, hetzner-robot, gitlab, gitea, arvan, oracle, 30nama), or omit for all modules."),
+		mcp.WithDescription("List configured instances (ids/labels/endpoints only — secrets are never returned). Pass module to filter (e.g. mikrotik, proxmox, cloudflare, kubernetes, talos, netbird, vlogs, mcp, freepbx, npm, tailscale, headscale, cpanel, whm, hetzner, hetzner-robot, gitlab, gitea, arvan, oracle, 30nama), or omit for all modules."),
 		mcp.WithString("module", mcp.Description("Optional module id to filter by")),
 	), func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 		mod := strings.ToLower(strings.TrimSpace(mcputil.ArgString(req.GetArguments(), "module")))

@@ -5,6 +5,7 @@ import (
 
 	"github.com/pcmehrdad/argo-mcp/internal/modules/arvan"
 	"github.com/pcmehrdad/argo-mcp/internal/modules/cloudflare"
+	"github.com/pcmehrdad/argo-mcp/internal/modules/cpanel"
 	"github.com/pcmehrdad/argo-mcp/internal/modules/freepbx"
 	"github.com/pcmehrdad/argo-mcp/internal/modules/gateway"
 	"github.com/pcmehrdad/argo-mcp/internal/modules/gitea"
@@ -23,6 +24,7 @@ import (
 	"github.com/pcmehrdad/argo-mcp/internal/modules/tailscale"
 	"github.com/pcmehrdad/argo-mcp/internal/modules/talos"
 	"github.com/pcmehrdad/argo-mcp/internal/modules/vlogs"
+	"github.com/pcmehrdad/argo-mcp/internal/modules/whm"
 	"github.com/pcmehrdad/argo-mcp/internal/version"
 )
 
@@ -46,6 +48,8 @@ func New(configRoot string) *server.MCPServer {
 	npm.Init(configRoot)
 	tailscale.Init(configRoot)
 	headscale.Init(configRoot)
+	cpanel.Init(configRoot)
+	whm.Init(configRoot)
 
 	s := server.NewMCPServer("argo-mcp", version.Version,
 		server.WithToolCapabilities(true),
@@ -71,6 +75,8 @@ func New(configRoot string) *server.MCPServer {
 	npm.Register(s)
 	tailscale.Register(s)
 	headscale.Register(s)
+	cpanel.Register(s)
+	whm.Register(s)
 
 	return s
 }

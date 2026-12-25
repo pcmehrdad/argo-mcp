@@ -4,7 +4,7 @@ Candidate modules for the argo-mcp gateway. Each follows the current v2+ pattern
 
 Auth column: what the instance YAML stores. `Transport` column: `REST` = fits the current `internal/upstream` HTTP pattern; otherwise note what is special.
 
-> **Note:** the existing 19 modules (`mikrotik`, `cloudflare`, `arvan`, `gitlab`, `gitea`, `hetzner`, `hetzner-robot`, `proxmox`, `oracle`, `30nama`, `kubernetes`, `talos`, `netbird`, `vlogs`, `mcp`, `freepbx`, `npm`, `tailscale`, `headscale`) are not repeated here.
+> **Note:** the existing 21 modules (`mikrotik`, `cloudflare`, `arvan`, `gitlab`, `gitea`, `hetzner`, `hetzner-robot`, `proxmox`, `oracle`, `30nama`, `kubernetes`, `talos`, `netbird`, `vlogs`, `mcp`, `freepbx`, `npm`, `tailscale`, `headscale`, `cpanel`, `whm`) are not repeated here.
 
 ---
 
@@ -910,48 +910,6 @@ baseUrl: http://192.0.2.11:8123/api
 apiToken: change-me-long-lived-token
 timeoutMs: 30000
 ```
-
-## Hosting Panels
-
-### 51. cpanel
-
-- **What:** A cPanel/WHM hosting account — files, databases (MySQL/Postgres), email accounts, DNS zones, cron jobs, SSL, subdomains/addon domains, backups, bandwidth/usage stats.
-- **Why:** Classic shared-hosting admin without the web UI: "create a DB and user, point subdomain X at folder Y, set a cron" in a couple of calls.
-- **API:**
-  - **UAPI (per-account):** `https://<domain>:2083/execute/<Module>/<Function>` with `Authorization: cpanel <user>:<api_token>` (cPanel → Manage API Tokens). Scoped per account — the safe default.
-  - **WHM API 1 (reseller/root):** `https://<host>:2087/json-api/<function>` with `hash` auth (WHM → Setup Remote Access Key) or an API token — full server control, use only if you really manage the box.
-  - Same functions, two surfaces: UAPI is account-scoped, WHM API 1 is server-scoped.
-- **Auth (YAML):**
-  - Account mode: `baseUrl` (e.g. `https://example.com:2083`), `username`, `apiToken`.
-  - WHM mode: `baseUrl` (e.g. `https://host.example.com:2087`), `username` (`root` or reseller), `apiToken` or `accessHash`.
-- **Tools:** `cpanel_api` (+ curated `cpanel_dbs`, `cpanel_dns`, `cpanel_cron`, `cpanel_ssl`).
-- **Transport:** REST (JSON; UAPI `execute/` paths, WHM `json-api/` paths — one client, two prefixes).
-- **Account-mode YAML:**
-
-```yaml
-id: cpanel-example
-enabled: true
-label: "cPanel example.com"
-baseUrl: https://example.com:2083
-username: userex1
-apiToken: change-me-cpanel-api-token
-timeoutMs: 30000
-```
-
-- **WHM-mode YAML:**
-
-```yaml
-id: whm-main
-enabled: true
-label: "WHM root"
-baseUrl: https://host.example.com:2087
-username: root
-apiToken: change-me-whm-token
-# accessHash: change-me-remote-access-key   # alternative to apiToken
-timeoutMs: 30000
-```
-
----
 
 ## Generic
 
@@ -1945,7 +1903,6 @@ timeoutMs: 30000
 
 - `docker` (6) — Unix socket HTTP client
 - `ssh` (29) — SSH exec client (key + password auth) + command allowlist
-- `cpanel` (51) — plain REST on ports 2083/2087 with a custom `Authorization: cpanel <user>:<token>` / `whm <user>:<token>` header
 - `unifi` (15), `pihole` (17), `wg-easy` (22), `n8n` (49) — login/session handshake (JWT/SID cookie), one shared helper covers all
 - `contabo` (35), `keycloak` (45) — OAuth2 client-credentials helper
 - `minio` (27), `aws` (33) — SigV4 signing helper

@@ -36,6 +36,8 @@ var ExpectedToolNames = []string{
 	"npm_api",
 	"tailscale_api",
 	"headscale_api",
+	"cpanel_api",
+	"whm_api",
 }
 
 // HealthBody is GET /health JSON.
@@ -93,6 +95,8 @@ var ActiveModuleIDs = []string{
 	"npm",
 	"tailscale",
 	"headscale",
+	"cpanel",
+	"whm",
 }
 
 // REST tool success envelopes (generic *_api tools).

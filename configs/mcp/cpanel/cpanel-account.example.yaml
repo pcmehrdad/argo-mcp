@@ -1,0 +1,10 @@
+# cPanel UAPI (account-scoped, /execute/<Module>/<Function>, Authorization: cpanel user:token).
+# Copy to cpanel-account.yaml (not .example). Create token in cPanel → Manage API Tokens.
+id: cpanel-example
+enabled: true
+label: "cPanel example.com"
+baseUrl: https://example.com:2083
+username: example-user
+apiToken: change-me-cpanel-api-token
+timeoutMs: 30000
+# tlsInsecure: true   # only for self-signed certs on a trusted LAN
