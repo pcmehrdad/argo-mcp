@@ -6,7 +6,7 @@ require (
 	github.com/cosi-project/runtime v1.17.1
 	github.com/go-routeros/routeros/v3 v3.0.1
 	github.com/mark3labs/mcp-go v1.10.0
-	github.com/siderolabs/talos/pkg/machinery v1.14.9
+	github.com/siderolabs/talos/pkg/machinery v1.15.0
 	google.golang.org/grpc v1.86.0
 	google.golang.org/protobuf v1.36.12
 	gopkg.in/yaml.v3 v3.0.1

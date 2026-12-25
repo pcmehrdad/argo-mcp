@@ -1,0 +1,9 @@
+# Headscale REST API v1 (/api/v1, Bearer API key from `headscale apikeys create`).
+# Copy to headscale-main.yaml (not .example).
+id: headscale-main
+enabled: true
+label: "Headscale"
+baseUrl: https://hs.example.com/api/v1
+apiToken: change-me-api-key
+timeoutMs: 30000
+# tlsInsecure: true   # only for self-signed HTTPS certs on a trusted LAN

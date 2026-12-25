@@ -9,6 +9,7 @@ import (
 	"github.com/pcmehrdad/argo-mcp/internal/modules/gateway"
 	"github.com/pcmehrdad/argo-mcp/internal/modules/gitea"
 	"github.com/pcmehrdad/argo-mcp/internal/modules/gitlab"
+	"github.com/pcmehrdad/argo-mcp/internal/modules/headscale"
 	"github.com/pcmehrdad/argo-mcp/internal/modules/hetzner"
 	"github.com/pcmehrdad/argo-mcp/internal/modules/hetznerrobot"
 	"github.com/pcmehrdad/argo-mcp/internal/modules/kubernetes"
@@ -19,6 +20,7 @@ import (
 	"github.com/pcmehrdad/argo-mcp/internal/modules/npm"
 	"github.com/pcmehrdad/argo-mcp/internal/modules/oracle"
 	"github.com/pcmehrdad/argo-mcp/internal/modules/proxmox"
+	"github.com/pcmehrdad/argo-mcp/internal/modules/tailscale"
 	"github.com/pcmehrdad/argo-mcp/internal/modules/talos"
 	"github.com/pcmehrdad/argo-mcp/internal/modules/vlogs"
 	"github.com/pcmehrdad/argo-mcp/internal/version"
@@ -42,6 +44,8 @@ func New(configRoot string) *server.MCPServer {
 	mcpproxy.Init(configRoot)
 	freepbx.Init(configRoot)
 	npm.Init(configRoot)
+	tailscale.Init(configRoot)
+	headscale.Init(configRoot)
 
 	s := server.NewMCPServer("argo-mcp", version.Version,
 		server.WithToolCapabilities(true),
@@ -65,6 +69,8 @@ func New(configRoot string) *server.MCPServer {
 	mcpproxy.Register(s)
 	freepbx.Register(s)
 	npm.Register(s)
+	tailscale.Register(s)
+	headscale.Register(s)
 
 	return s
 }

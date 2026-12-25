@@ -16,6 +16,7 @@ import (
 	"github.com/pcmehrdad/argo-mcp/internal/modules/freepbx"
 	"github.com/pcmehrdad/argo-mcp/internal/modules/gitea"
 	"github.com/pcmehrdad/argo-mcp/internal/modules/gitlab"
+	"github.com/pcmehrdad/argo-mcp/internal/modules/headscale"
 	"github.com/pcmehrdad/argo-mcp/internal/modules/hetzner"
 	"github.com/pcmehrdad/argo-mcp/internal/modules/hetznerrobot"
 	"github.com/pcmehrdad/argo-mcp/internal/modules/kubernetes"
@@ -26,6 +27,7 @@ import (
 	"github.com/pcmehrdad/argo-mcp/internal/modules/npm"
 	"github.com/pcmehrdad/argo-mcp/internal/modules/oracle"
 	"github.com/pcmehrdad/argo-mcp/internal/modules/proxmox"
+	"github.com/pcmehrdad/argo-mcp/internal/modules/tailscale"
 	"github.com/pcmehrdad/argo-mcp/internal/modules/talos"
 	"github.com/pcmehrdad/argo-mcp/internal/modules/vlogs"
 )
@@ -55,6 +57,8 @@ func activeModules() []moduleEntry {
 		{"mcp", "External MCP servers (Streamable HTTP) proxied through this gateway. Tools: mcp_list_tools, mcp_call", wrapList(mcpproxy.ListPublic)},
 		{"freepbx", "FreePBX API module (OAuth2 client_credentials): GraphQL + REST. Tools: freepbx_gql, freepbx_schema, freepbx_reload, freepbx_rest", wrapList(freepbx.ListPublic)},
 		{"npm", "Nginx Proxy Manager REST API (JWT). Tool: npm_api", wrapList(npm.ListPublic)},
+		{"tailscale", "Tailscale Cloud REST API v2 (Bearer). Tool: tailscale_api", wrapList(tailscale.ListPublic)},
+		{"headscale", "Headscale REST API v1 (Bearer API key). Tool: headscale_api", wrapList(headscale.ListPublic)},
 	}
 }
 
@@ -110,7 +114,7 @@ func Register(s *server.MCPServer) {
 	})
 
 	s.AddTool(mcp.NewTool("list_instances",
-		mcp.WithDescription("List configured instances (ids/labels/endpoints only — secrets are never returned). Pass module to filter (e.g. mikrotik, proxmox, cloudflare, kubernetes, talos, netbird, vlogs, mcp, freepbx, npm, hetzner, hetzner-robot, gitlab, gitea, arvan, oracle, 30nama), or omit for all modules."),
+		mcp.WithDescription("List configured instances (ids/labels/endpoints only — secrets are never returned). Pass module to filter (e.g. mikrotik, proxmox, cloudflare, kubernetes, talos, netbird, vlogs, mcp, freepbx, npm, tailscale, headscale, hetzner, hetzner-robot, gitlab, gitea, arvan, oracle, 30nama), or omit for all modules."),
 		mcp.WithString("module", mcp.Description("Optional module id to filter by")),
 	), func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 		mod := strings.ToLower(strings.TrimSpace(mcputil.ArgString(req.GetArguments(), "module")))

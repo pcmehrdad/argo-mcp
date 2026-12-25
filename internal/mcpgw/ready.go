@@ -8,6 +8,7 @@ import (
 	"github.com/pcmehrdad/argo-mcp/internal/modules/freepbx"
 	"github.com/pcmehrdad/argo-mcp/internal/modules/gitea"
 	"github.com/pcmehrdad/argo-mcp/internal/modules/gitlab"
+	"github.com/pcmehrdad/argo-mcp/internal/modules/headscale"
 	"github.com/pcmehrdad/argo-mcp/internal/modules/hetzner"
 	"github.com/pcmehrdad/argo-mcp/internal/modules/hetznerrobot"
 	"github.com/pcmehrdad/argo-mcp/internal/modules/kubernetes"
@@ -18,6 +19,7 @@ import (
 	"github.com/pcmehrdad/argo-mcp/internal/modules/npm"
 	"github.com/pcmehrdad/argo-mcp/internal/modules/oracle"
 	"github.com/pcmehrdad/argo-mcp/internal/modules/proxmox"
+	"github.com/pcmehrdad/argo-mcp/internal/modules/tailscale"
 	"github.com/pcmehrdad/argo-mcp/internal/modules/talos"
 	"github.com/pcmehrdad/argo-mcp/internal/modules/vlogs"
 )
@@ -45,6 +47,8 @@ func Ready() []appserver.ModuleStatus {
 		{"mcp", count(mcpproxy.ListPublic)},
 		{"freepbx", count(freepbx.ListPublic)},
 		{"npm", count(npm.ListPublic)},
+		{"tailscale", count(tailscale.ListPublic)},
+		{"headscale", count(headscale.ListPublic)},
 	}
 	out := make([]appserver.ModuleStatus, 0, len(checks))
 	for _, c := range checks {

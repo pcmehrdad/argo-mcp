@@ -1,0 +1,8 @@
+# Tailscale Cloud REST API v2 (https://api.tailscale.com/api/v2, Bearer API token).
+# Copy to tailscale-main.yaml (not .example). Create token in Admin Console → Settings → Keys.
+id: tailscale-main
+enabled: true
+label: "Tailscale"
+apiToken: tskey-api-change-me
+# tailnet: example.com   # optional metadata; API paths can use '-' for the token's default tailnet
+timeoutMs: 30000

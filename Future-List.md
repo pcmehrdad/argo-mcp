@@ -4,7 +4,7 @@ Candidate modules for the argo-mcp gateway. Each follows the current v2+ pattern
 
 Auth column: what the instance YAML stores. `Transport` column: `REST` = fits the current `internal/upstream` HTTP pattern; otherwise note what is special.
 
-> **Note:** the existing 17 modules (`mikrotik`, `cloudflare`, `arvan`, `gitlab`, `gitea`, `hetzner`, `hetzner-robot`, `proxmox`, `oracle`, `30nama`, `kubernetes`, `talos`, `netbird`, `vlogs`, `mcp`, `freepbx`, `npm`) are not repeated here.
+> **Note:** the existing 19 modules (`mikrotik`, `cloudflare`, `arvan`, `gitlab`, `gitea`, `hetzner`, `hetzner-robot`, `proxmox`, `oracle`, `30nama`, `kubernetes`, `talos`, `netbird`, `vlogs`, `mcp`, `freepbx`, `npm`, `tailscale`, `headscale`) are not repeated here.
 
 ---
 
@@ -347,40 +347,6 @@ label: "Technitium DNS"
 baseUrl: https://dns.example.com/api
 token: change-me-token
 timeoutMs: 10000
-```
-
-### 20. tailscale
-
-- **What:** Devices, ACLs, keys, DNS (MagicDNS), users via the cloud API.
-- **Why:** Complements NetBird for the Tailscale mesh you already use.
-- **API:** REST at `https://api.tailscale.com/api/v2` with Bearer token (admin console → Settings → Keys).
-- **Auth:** `apiToken` (no baseUrl needed — fixed).
-- **Tools:** `tailscale_api`.
-- **Transport:** REST.
-
-```yaml
-id: tailscale-main
-enabled: true
-label: "Tailscale"
-apiToken: tskey-api-change-me
-timeoutMs: 30000
-```
-
-### 21. headscale
-
-- **What:** Self-hosted Tailscale control server: users, nodes, routes, API keys.
-- **API:** REST at `/api/v1` with Bearer `ApiKey` (created via CLI `headscale apikeys create`).
-- **Auth:** `baseUrl`, `apiToken`.
-- **Tools:** `headscale_api`.
-- **Transport:** REST.
-
-```yaml
-id: headscale-main
-enabled: true
-label: "Headscale"
-baseUrl: https://hs.example.com/api/v1
-apiToken: change-me-api-key
-timeoutMs: 30000
 ```
 
 ### 22. wg-easy

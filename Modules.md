@@ -2,7 +2,7 @@
 
 Every module follows the same shape: one YAML file per instance under `configs/mcp/<module>/`, plus a `<prefix>_api` passthrough tool (and curated helpers for some modules). Instance discovery for all modules goes through the single gateway tool `list_instances` (never returns secrets).
 
-- **17 active modules** — see [Active modules](#active-modules).
+- **19 active modules** — see [Active modules](#active-modules).
 - **Future ideas** — see [Future-List.md](Future-List.md).
 
 ## Contents
@@ -49,6 +49,8 @@ Three tools belong to the gateway itself, not to any module. They make no upstre
 | 15 | `mcp` | `configs/mcp/mcp/` | Generic proxy to external Streamable HTTP MCP servers — optional bearer token and extra headers | [`ext-mcp-1.example.yaml`](configs/mcp/mcp/ext-mcp-1.example.yaml) |
 | 16 | `freepbx` | `configs/mcp/freepbx/` | FreePBX official API module (OAuth2 `client_credentials`) — GraphQL, schema introspection, reload, REST | [`pbx-main.example.yaml`](configs/mcp/freepbx/pbx-main.example.yaml) |
 | 17 | `npm` | `configs/mcp/npm/` | Nginx Proxy Manager REST API — email/password login with JWT auto re-auth | [`npm-main.example.yaml`](configs/mcp/npm/npm-main.example.yaml) |
+| 18 | `tailscale` | `configs/mcp/tailscale/` | Tailscale Cloud REST API v2 — Bearer API token | [`tailscale-main.example.yaml`](configs/mcp/tailscale/tailscale-main.example.yaml) |
+| 19 | `headscale` | `configs/mcp/headscale/` | Headscale REST API v1 — Bearer API key (`headscale apikeys create`) | [`headscale-main.example.yaml`](configs/mcp/headscale/headscale-main.example.yaml) |
 
 Notes:
 
@@ -88,6 +90,8 @@ Most modules expose only the generic passthrough tool:
 | `mcp` | `mcp_list_tools`, `mcp_call` |
 | `freepbx` | `freepbx_gql`, `freepbx_schema`, `freepbx_reload`, `freepbx_rest` |
 | `npm` | `npm_api` |
+| `tailscale` | `tailscale_api` |
+| `headscale` | `headscale_api` |
 
 `mcp_list_tools` discovers the tools of one upstream MCP server (name, description, inputSchema). `mcp_call` invokes one of them with an `arguments` object. The gateway keeps one pooled upstream connection per instance and reconnects when its config changes. `mcp_call` is never retried on failure, because the upstream tool may already have side effects.
 
@@ -137,6 +141,8 @@ The full flat list is pinned in [`internal/contract/tools.go`](internal/contract
 | `mcp` | `url` (alias `baseUrl`, Streamable HTTP endpoint), `token` (alias `bearerToken`, sent as `Authorization: Bearer`), `headers` (values never returned), `tlsInsecure`; default `timeoutMs` 60000 |
 | `freepbx` | `baseUrl` (alias `url`, panel origin or API URL), `clientId`, `clientSecret`, optional `scope` (default: all scopes granted to the app), `tlsInsecure`; default `timeoutMs` 60000 |
 | `npm` | `baseUrl` (alias `url`, e.g. `http://192.0.2.10:81`; `/api` suffix accepted), `email`, `password` (JWT login, re-auth on 401), `tlsInsecure`; default `timeoutMs` 60000 |
+| `tailscale` | `apiToken` (alias `token`, Bearer), optional `tailnet` metadata, optional `baseUrl` (default `https://api.tailscale.com/api/v2`); default `timeoutMs` 30000 |
+| `headscale` | `baseUrl` (alias `url`, e.g. `https://hs.example.com/api/v1`), `apiToken` (alias `token`/`apiKey`, Bearer), `tlsInsecure`; default `timeoutMs` 30000 |
 
 Snake_case aliases exist for some keys for backward compatibility (e.g. `api_key` for `apiKey`, `key_file` for `keyFile`, `talosConfig` for `talosconfig`) — prefer the camelCase form in new files.
 
