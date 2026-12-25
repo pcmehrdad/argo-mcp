@@ -6,6 +6,7 @@ require (
 	github.com/cosi-project/runtime v1.17.1
 	github.com/go-routeros/routeros/v3 v3.0.1
 	github.com/go-sql-driver/mysql v1.11.0
+	github.com/gorilla/websocket v1.5.4-0.20250319132907-e064f32e3674
 	github.com/jackc/pgx/v5 v5.14.0
 	github.com/mark3labs/mcp-go v1.10.0
 	github.com/microsoft/go-mssqldb v1.12.0

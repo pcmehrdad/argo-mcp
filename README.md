@@ -8,7 +8,7 @@ A single-tenant **MCP gateway** written in Go. It exposes your infrastructure AP
 
 ## Features
 
-- **One endpoint, many backends:** 25 modules, each supporting multiple instances (e.g. several MikroTik routers or Proxmox nodes).
+- **One endpoint, many backends:** 26 modules, each supporting multiple instances (e.g. several MikroTik routers or Proxmox nodes).
 - **Drop-in YAML configs:** one file per instance under `configs/mcp/<module>/`, hot-reloaded every 2s — no restart needed.
 - **Fault-isolated loading:** a broken file is skipped with a warning; other instances keep working.
 - **Audit log:** every call is written to `audit.jsonl` with secrets redacted.
@@ -87,6 +87,7 @@ Each module reads its instances from `configs/mcp/<dir>/*.yaml` and exposes `<pr
 | Mesh VPN | `tailscale` (Tailscale Cloud API v2), `headscale` (self-hosted Headscale API v1) |
 | Hosting panels | `cpanel` — cPanel UAPI, account-scoped token (`cpanel_api`); `whm` — WHM API 1, server-scoped (`whm_api`) |
 | Databases | `pgsql` (`pgsql_query`), `mysql` (`mysql_query`), `mongo` (`mongo_query`), `sqlserver` (`sqlserver_query`) — read-only by default, bound parameters, `allowWrite: true` opt-in |
+| Monitoring | `kuma` — Uptime Kuma (`kuma_status`, `kuma_api`, `kuma_socket`); read-only by default, Socket.IO writes need `allowWrite: true` |
 | Other | `30nama` (also `30nama_search`, `30nama_title`, `30nama_downloads`) |
 
 Full inventory — every module, its tools, config keys and example file — lives in **[Modules.md](Modules.md)**. Candidate future modules are in **[Future-List.md](Future-List.md)**.
@@ -97,6 +98,13 @@ Full inventory — every module, its tools, config keys and example file — liv
 - **Kubernetes / Talos:** place the client config next to the instance YAML, e.g. `configs/mcp/kubernetes/k8s-home.kubeconfig` or `configs/mcp/talos/talos-home.talosconfig`.
 - **TLS:** `tlsInsecure` defaults to `false`. Set `tlsInsecure: true` per instance for self-signed Proxmox or MikroTik `api-ssl`.
 - **Secrets:** real `*.yaml`, keys, kubeconfigs and talosconfigs under `configs/mcp/` are git-ignored.
+
+### Uptime Kuma (`kuma`)
+
+- **API keys (`uk<id>_<secret>`) are strictly read-only**: in Uptime Kuma they only authenticate Prometheus `/metrics` (via basic-auth password) and read-only `/api/…` routes — they **cannot** log into the web UI or Socket.IO API, and cannot create, edit, pause, or delete monitors.
+- Set `apiKey` **and** `username` + `password` on the same instance to cover every surface: HTTP calls try the API key first and fall back to username:password on 401/403 (Kuma only accepts API keys there once any key exists); Socket.IO always uses username + password (or `token`).
+- `kuma_status` and `kuma_api` are read-only. `kuma_status` (`source: auto`, the default) uses Socket.IO when `username` + `password` (or `token`) is set — live heartbeats, paused monitors included — and falls back to `/metrics`. Kuma's `/metrics` keeps stale series after a monitor's URL/hostname is edited, so a monitor can show an old status there; such records carry `stale_series`. Enable **Settings → Prometheus** in Kuma and restart it, otherwise `/metrics` answers 404.
+- `kuma_socket` connects over Socket.IO using `username` + `password` (or `token` JWT for 2FA accounts). Read-only events (`getMonitorList`, `getMonitor`, `getMaintenanceList`, `getNotificationList`, `getTagList`, `getStatusPage`, …) work by default; `getMonitorList` / `getMaintenanceList` return the pushed `monitorList` / `maintenanceList` payload next to the ack. Mutating events (`pauseMonitor`, `resumeMonitor`, `add`, `editMonitor`, `deleteMonitor`, …) require `allowWrite: true` in the instance YAML.
 
 ### Environment variables
 

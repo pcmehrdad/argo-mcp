@@ -2,7 +2,7 @@
 
 Every module follows the same shape: one YAML file per instance under `configs/mcp/<module>/`, plus a `<prefix>_api` passthrough tool (and curated helpers for some modules). Instance discovery for all modules goes through the single gateway tool `list_instances` (never returns secrets).
 
-- **25 active modules** — see [Active modules](#active-modules).
+- **26 active modules** — see [Active modules](#active-modules).
 - **Future ideas** — see [Future-List.md](Future-List.md).
 
 ## Contents
@@ -57,6 +57,7 @@ Three tools belong to the gateway itself, not to any module. They make no upstre
 | 23 | `mysql` | `configs/mcp/mysql/` | MySQL / MariaDB — read-only by default (+ session `transaction_read_only`), bound `?` args | [`mysql-main.example.yaml`](configs/mcp/mysql/mysql-main.example.yaml) |
 | 24 | `mongo` | `configs/mcp/mongo/` | MongoDB driver v2 — find/aggregate/count/command, read-only by default, `allowWrite` opt-in | [`mongo-main.example.yaml`](configs/mcp/mongo/mongo-main.example.yaml) |
 | 25 | `sqlserver` | `configs/mcp/sqlserver/` | Microsoft SQL Server — read-only statement guard (pair with `db_datareader`), bound `@p1` args | [`sqlserver-main.example.yaml`](configs/mcp/sqlserver/sqlserver-main.example.yaml) |
+| 26 | `kuma` | `configs/mcp/kuma/` | Uptime Kuma — `/metrics` + `/api` (API key, username/password fallback) and Socket.IO (username/password, `allowWrite` for mutations) | [`kuma-main.example.yaml`](configs/mcp/kuma/kuma-main.example.yaml) |
 
 Notes:
 
@@ -104,6 +105,7 @@ Most modules expose only the generic passthrough tool:
 | `mysql` | `mysql_query` |
 | `mongo` | `mongo_query` |
 | `sqlserver` | `sqlserver_query` |
+| `kuma` | `kuma_status` (`source`: auto \| metrics \| socket), `kuma_api`, `kuma_socket` |
 
 `mcp_list_tools` discovers the tools of one upstream MCP server (name, description, inputSchema). `mcp_call` invokes one of them with an `arguments` object. The gateway keeps one pooled upstream connection per instance and reconnects when its config changes. `mcp_call` is never retried on failure, because the upstream tool may already have side effects.
 
@@ -161,6 +163,7 @@ The full flat list is pinned in [`internal/contract/tools.go`](internal/contract
 | `mysql` | `host`, `port` (3306), `database`, `username`, `password`, `sslMode` (`preferred`), or `dsn`; `allowWrite` (`false`), `maxRows` (500, cap 5000), `queryTimeoutMs` (30000), `maxOpenConns` (4) |
 | `mongo` | `host`, `port` (27017), `database`, `username`, `password`, `authSource`, or `uri`; `allowWrite` (`false`), `maxRows` (500, cap 5000), `queryTimeoutMs` (30000) |
 | `sqlserver` | `host`, `port` (1433), `instance`, `database`, `username`, `password`, or `dsn`; `allowWrite` (`false`), `maxRows` (500, cap 5000), `queryTimeoutMs` (30000), `maxOpenConns` (4) |
+| `kuma` | `baseUrl` (e.g. `http://192.0.2.10:3001`), `apiKey` (`/metrics` + `/api`, tried first), `username` + `password` (Socket.IO, and HTTP fallback when the key is rejected) or `token` (JWT, 2FA, Socket.IO); `allowWrite` (`false`), `tlsInsecure`, `timeoutMs` (30000) |
 
 Snake_case aliases exist for some keys for backward compatibility (e.g. `api_key` for `apiKey`, `key_file` for `keyFile`, `talosConfig` for `talosconfig`) — prefer the camelCase form in new files.
 

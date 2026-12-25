@@ -14,6 +14,7 @@ import (
 	"github.com/pcmehrdad/argo-mcp/internal/modules/hetzner"
 	"github.com/pcmehrdad/argo-mcp/internal/modules/hetznerrobot"
 	"github.com/pcmehrdad/argo-mcp/internal/modules/kubernetes"
+	"github.com/pcmehrdad/argo-mcp/internal/modules/kuma"
 	"github.com/pcmehrdad/argo-mcp/internal/modules/mcpproxy"
 	"github.com/pcmehrdad/argo-mcp/internal/modules/mikrotik"
 	"github.com/pcmehrdad/argo-mcp/internal/modules/mongo"
@@ -54,6 +55,7 @@ func New(configRoot string) *server.MCPServer {
 	headscale.Init(configRoot)
 	cpanel.Init(configRoot)
 	whm.Init(configRoot)
+	kuma.Init(configRoot)
 	mongo.Init(configRoot)
 	mysql.Init(configRoot)
 	pgsql.Init(configRoot)
@@ -85,6 +87,7 @@ func New(configRoot string) *server.MCPServer {
 	headscale.Register(s)
 	cpanel.Register(s)
 	whm.Register(s)
+	kuma.Register(s)
 	mongo.Register(s)
 	mysql.Register(s)
 	pgsql.Register(s)

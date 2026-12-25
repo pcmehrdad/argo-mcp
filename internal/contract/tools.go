@@ -42,6 +42,9 @@ var ExpectedToolNames = []string{
 	"mysql_query",
 	"mongo_query",
 	"sqlserver_query",
+	"kuma_status",
+	"kuma_api",
+	"kuma_socket",
 }
 
 // HealthBody is GET /health JSON.
@@ -105,6 +108,7 @@ var ActiveModuleIDs = []string{
 	"mysql",
 	"mongo",
 	"sqlserver",
+	"kuma",
 }
 
 // REST tool success envelopes (generic *_api tools).

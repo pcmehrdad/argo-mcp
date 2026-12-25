@@ -13,6 +13,7 @@ import (
 	"github.com/pcmehrdad/argo-mcp/internal/modules/hetzner"
 	"github.com/pcmehrdad/argo-mcp/internal/modules/hetznerrobot"
 	"github.com/pcmehrdad/argo-mcp/internal/modules/kubernetes"
+	"github.com/pcmehrdad/argo-mcp/internal/modules/kuma"
 	"github.com/pcmehrdad/argo-mcp/internal/modules/mcpproxy"
 	"github.com/pcmehrdad/argo-mcp/internal/modules/mikrotik"
 	"github.com/pcmehrdad/argo-mcp/internal/modules/mongo"
@@ -57,6 +58,7 @@ func Ready() []appserver.ModuleStatus {
 		{"headscale", count(headscale.ListPublic)},
 		{"cpanel", count(cpanel.ListPublic)},
 		{"whm", count(whm.ListPublic)},
+		{"kuma", count(kuma.ListPublic)},
 		{"mongo", count(mongo.ListPublic)},
 		{"mysql", count(mysql.ListPublic)},
 		{"pgsql", count(pgsql.ListPublic)},

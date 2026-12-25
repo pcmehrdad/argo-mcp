@@ -1,0 +1,22 @@
+# Uptime Kuma:
+#   - kuma_status reads /metrics and falls back to Socket.IO (which also reports paused monitors).
+#   - kuma_api reads `/metrics` and read-only `/api/…` routes.
+#   - kuma_socket calls Socket.IO events (getMonitorList, pauseMonitor, resumeMonitor, editMonitor, …).
+#
+# Auth — apiKey and username/password can (and should) be set together:
+#   1. apiKey (`uk<id>_<secret>` from Settings → API Keys): used for `/metrics` and `/api/…`.
+#      Once any API key exists Kuma only accepts API keys there; before that, username:password works.
+#   2. username + password (or `token` JWT for 2FA accounts): used for Socket.IO (`kuma_socket`,
+#      kuma_status fallback) and as the HTTP fallback when the API key is rejected.
+#      Mutating Socket.IO events also require `allowWrite: true`.
+id: kuma-main
+enabled: true
+label: "Uptime Kuma"
+baseUrl: http://192.0.2.10:3001
+apiKey: change-me-uk-key        # /metrics + /api/…
+username: admin                 # Socket.IO + HTTP fallback
+password: change-me-password    # Socket.IO + HTTP fallback
+# token: change-me-jwt          # optional: JWT from localStorage.token (2FA accounts), replaces password for Socket.IO
+allowWrite: false               # set true to allow mutating kuma_socket events
+timeoutMs: 30000
+# tlsInsecure: true             # only for self-signed certs on a trusted LAN

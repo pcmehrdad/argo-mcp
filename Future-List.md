@@ -4,7 +4,7 @@ Candidate modules for the argo-mcp gateway. Each follows the current v2+ pattern
 
 Auth column: what the instance YAML stores. `Transport` column: `REST` = fits the current `internal/upstream` HTTP pattern; otherwise note what is special.
 
-> **Note:** the existing 25 modules (`mikrotik`, `cloudflare`, `arvan`, `gitlab`, `gitea`, `hetzner`, `hetzner-robot`, `proxmox`, `oracle`, `30nama`, `kubernetes`, `talos`, `netbird`, `vlogs`, `mcp`, `freepbx`, `npm`, `tailscale`, `headscale`, `cpanel`, `whm`, `pgsql`, `mysql`, `mongo`, `sqlserver`) are not repeated here.
+> **Note:** the existing 26 modules (`mikrotik`, `cloudflare`, `arvan`, `gitlab`, `gitea`, `hetzner`, `hetzner-robot`, `proxmox`, `oracle`, `30nama`, `kubernetes`, `talos`, `netbird`, `vlogs`, `mcp`, `freepbx`, `npm`, `tailscale`, `headscale`, `cpanel`, `whm`, `pgsql`, `mysql`, `mongo`, `sqlserver`, `kuma`) are not repeated here.
 
 ---
 
@@ -722,25 +722,6 @@ id: am-main
 enabled: true
 label: "Alertmanager"
 baseUrl: http://192.0.2.9:9093/api/v2
-timeoutMs: 30000
-```
-
-### 41. uptime-kuma
-
-- **What:** Monitors, heartbeats/status, maintenance windows, status pages.
-- **Why:** The de-facto homelab uptime tracker.
-- **API:** v1: REST+Socket.IO; **v2 (2026): Socket.IO-first**. Read-only first.
-- **Auth:** `baseUrl`, `username`, `password` (or JWT for 2FA accounts).
-- **Tools:** `kuma_status`, `kuma_api`.
-- **Transport:** Special — Socket.IO client (a Go socket.io lib or hand-rolled engine.io frames; keep v2-only to avoid dual-protocol work).
-
-```yaml
-id: kuma-main
-enabled: true
-label: "Uptime Kuma"
-baseUrl: http://192.0.2.10:3001
-username: mcp
-password: change-me-password
 timeoutMs: 30000
 ```
 
@@ -1847,7 +1828,6 @@ timeoutMs: 30000
 
 **Tier 3 — special transports, do last:**
 
-- `uptime-kuma` (41) — Socket.IO
 - `openwrt` (23) — ubus JSON-RPC session
 - `home-assistant` (50) — REST now; WebSocket events later
 
