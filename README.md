@@ -8,7 +8,7 @@ A single-tenant **MCP gateway** written in Go. It exposes your infrastructure AP
 
 ## Features
 
-- **One endpoint, many backends:** 29 modules, each supporting multiple instances (e.g. several MikroTik routers or Proxmox nodes).
+- **One endpoint, many backends:** 30 modules, each supporting multiple instances (e.g. several MikroTik routers or Proxmox nodes).
 - **Drop-in YAML configs:** one file per instance under `configs/mcp/<module>/`, hot-reloaded every 2s — no restart needed.
 - **Fault-isolated loading:** a broken file is skipped with a warning; other instances keep working.
 - **Audit log:** every call is written to `audit.jsonl` with secrets redacted.
@@ -89,6 +89,7 @@ Each module reads its instances from `configs/mcp/<dir>/*.yaml` and exposes `<pr
 | Databases | `pgsql` (`pgsql_query`), `mysql` (`mysql_query`), `mongo` (`mongo_query`), `sqlserver` (`sqlserver_query`) — read-only by default, bound parameters, `allowWrite: true` opt-in |
 | Monitoring | `kuma` — Uptime Kuma (`kuma_status`, `kuma_api`, `kuma_socket`); read-only by default, Socket.IO writes need `allowWrite: true` |
 | Object storage | `s3` (`s3_ls_buckets`, `s3_usage`, `s3_api`) — any S3-compatible endpoint, SigV4; `s3-aws` (`s3_aws_ls_buckets`, `s3_aws_api`) — Amazon S3; `minio` (`minio_api`) — MinIO Console. Writes need `allowWrite: true` |
+| DNS | `pihole` — Pi-hole v6 REST (`pihole_api`); session login, writes need `allowWrite: true` |
 | Other | `30nama` (also `30nama_search`, `30nama_title`, `30nama_downloads`) |
 
 Full inventory — every module, its tools, config keys and example file — lives in **[Modules.md](Modules.md)**. Candidate future modules are in **[Future-List.md](Future-List.md)**.
@@ -126,6 +127,13 @@ Full inventory — every module, its tools, config keys and example file — liv
 - Tool paths stay path-style (`/bucket/key`); the module rewrites them. A bucket name containing a dot stays path-style, because the AWS wildcard certificate does not cover dotted names over TLS.
 - `sessionToken` is signed as `x-amz-security-token` for temporary credentials.
 - GET and HEAD always run. PUT, POST and DELETE require `allowWrite: true`.
+
+### Pi-hole (`pihole`)
+
+- Talks to Pi-hole v6 at `/api`. `baseUrl` may be `http://host` or `http://host/api`.
+- Login is `POST /api/auth` with `{"password": ...}` from `appPassword` (`apiToken` and `password` are aliases). Pi-hole v6 has no static API token; the returned session id is sent as `X-FTL-SID`. The session is reused and refreshed on 401.
+- `pihole_api` covers the query log (`/queries`), stats (`/stats/summary`, `/stats/top_domains`, `/stats/top_clients`), domain lists (`/domains`, `/lists`), clients (`/clients`), and blocking (`/dns/blocking`).
+- GET is always allowed. POST, PUT, PATCH and DELETE require `allowWrite: true`. An app password can change lists and blocking; changing Pi-hole configuration needs `webserver.api.app_sudo` on the Pi-hole itself.
 
 ### Environment variables
 

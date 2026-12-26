@@ -24,6 +24,7 @@ import (
 	"github.com/pcmehrdad/argo-mcp/internal/modules/npm"
 	"github.com/pcmehrdad/argo-mcp/internal/modules/oracle"
 	"github.com/pcmehrdad/argo-mcp/internal/modules/pgsql"
+	"github.com/pcmehrdad/argo-mcp/internal/modules/pihole"
 	"github.com/pcmehrdad/argo-mcp/internal/modules/proxmox"
 	"github.com/pcmehrdad/argo-mcp/internal/modules/s3"
 	"github.com/pcmehrdad/argo-mcp/internal/modules/s3aws"
@@ -69,6 +70,7 @@ func Ready() []appserver.ModuleStatus {
 		{"s3", count(s3.ListPublic)},
 		{"s3-aws", count(s3aws.ListPublic)},
 		{"minio", count(minio.ListPublic)},
+		{"pihole", count(pihole.ListPublic)},
 	}
 	out := make([]appserver.ModuleStatus, 0, len(checks))
 	for _, c := range checks {

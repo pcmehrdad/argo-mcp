@@ -2,7 +2,7 @@
 
 Every module follows the same shape: one YAML file per instance under `configs/mcp/<module>/`, plus a `<prefix>_api` passthrough tool (and curated helpers for some modules). Instance discovery for all modules goes through the single gateway tool `list_instances` (never returns secrets).
 
-- **29 active modules** — see [Active modules](#active-modules).
+- **30 active modules** — see [Active modules](#active-modules).
 - **Future ideas** — see [Future-List.md](Future-List.md).
 
 ## Contents
@@ -61,6 +61,7 @@ Three tools belong to the gateway itself, not to any module. They make no upstre
 | 27 | `s3` | `configs/mcp/s3/` | S3-compatible storage (MinIO, Ceph, Garage, …) — AWS SigV4, path-style; GET/HEAD always, writes need `allowWrite` | [`s3-main.example.yaml`](configs/mcp/s3/s3-main.example.yaml) |
 | 28 | `s3-aws` | `configs/mcp/s3-aws/` | Amazon S3 — SigV4, virtual-hosted URLs, optional `sessionToken`; GET/HEAD always, writes need `allowWrite` | [`s3-aws-main.example.yaml`](configs/mcp/s3-aws/s3-aws-main.example.yaml) |
 | 29 | `minio` | `configs/mcp/minio/` | MinIO Console API (`/api/v1`, port 9001) — accessKey/secretKey login, session cookie; GET always, writes need `allowWrite` | [`minio-main.example.yaml`](configs/mcp/minio/minio-main.example.yaml) |
+| 30 | `pihole` | `configs/mcp/pihole/` | Pi-hole v6 REST `/api` — app password login, `X-FTL-SID` session; GET always, writes need `allowWrite` | [`pihole-main.example.yaml`](configs/mcp/pihole/pihole-main.example.yaml) |
 
 Notes:
 
@@ -112,6 +113,7 @@ Most modules expose only the generic passthrough tool:
 | `s3` | `s3_ls_buckets`, `s3_usage`, `s3_api` |
 | `s3-aws` | `s3_aws_ls_buckets`, `s3_aws_api` |
 | `minio` | `minio_api` |
+| `pihole` | `pihole_api` |
 
 `mcp_list_tools` discovers the tools of one upstream MCP server (name, description, inputSchema). `mcp_call` invokes one of them with an `arguments` object. The gateway keeps one pooled upstream connection per instance and reconnects when its config changes. `mcp_call` is never retried on failure, because the upstream tool may already have side effects.
 
@@ -173,6 +175,7 @@ The full flat list is pinned in [`internal/contract/tools.go`](internal/contract
 | `s3` | `baseUrl` (e.g. `https://s3.example.com`), `accessKey`, `secretKey`, `region` (default `us-east-1`), `pathStyle` (`true`; `false` is not supported yet), `allowWrite` (`false`), `tlsInsecure`; default `timeoutMs` 30000 |
 | `s3-aws` | `region` (default `us-east-1`; `baseUrl` defaults to `https://s3.<region>.amazonaws.com`), `accessKey`, `secretKey`, optional `sessionToken`, `pathStyle` (`false`, virtual-hosted), `allowWrite` (`false`), `tlsInsecure`; default `timeoutMs` 30000 |
 | `minio` | `baseUrl` (console, e.g. `http://192.0.2.10:9001`), `accessKey` (alias `username`), `secretKey` (alias `password`), `allowWrite` (`false`), `tlsInsecure`; default `timeoutMs` 30000 |
+| `pihole` | `baseUrl` (host or host plus `/api`, e.g. `http://192.0.2.2/api`), `appPassword` (aliases `apiToken`, `password`), `allowWrite` (`false`), `tlsInsecure`; default `timeoutMs` 10000 |
 
 Snake_case aliases exist for some keys for backward compatibility (e.g. `api_key` for `apiKey`, `key_file` for `keyFile`, `talosConfig` for `talosconfig`) — prefer the camelCase form in new files.
 

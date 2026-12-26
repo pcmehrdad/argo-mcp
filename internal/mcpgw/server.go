@@ -25,6 +25,7 @@ import (
 	"github.com/pcmehrdad/argo-mcp/internal/modules/npm"
 	"github.com/pcmehrdad/argo-mcp/internal/modules/oracle"
 	"github.com/pcmehrdad/argo-mcp/internal/modules/pgsql"
+	"github.com/pcmehrdad/argo-mcp/internal/modules/pihole"
 	"github.com/pcmehrdad/argo-mcp/internal/modules/proxmox"
 	"github.com/pcmehrdad/argo-mcp/internal/modules/s3"
 	"github.com/pcmehrdad/argo-mcp/internal/modules/s3aws"
@@ -66,6 +67,7 @@ func New(configRoot string) *server.MCPServer {
 	s3.Init(configRoot)
 	s3aws.Init(configRoot)
 	minio.Init(configRoot)
+	pihole.Init(configRoot)
 
 	s := server.NewMCPServer("argo-mcp", version.Version,
 		server.WithToolCapabilities(true),
@@ -101,6 +103,7 @@ func New(configRoot string) *server.MCPServer {
 	s3.Register(s)
 	s3aws.Register(s)
 	minio.Register(s)
+	pihole.Register(s)
 
 	return s
 }

@@ -4,7 +4,7 @@ Candidate modules for the argo-mcp gateway. Each follows the current v2+ pattern
 
 Auth column: what the instance YAML stores. `Transport` column: `REST` = fits the current `internal/upstream` HTTP pattern; otherwise note what is special.
 
-> **Note:** the existing 29 modules (`mikrotik`, `cloudflare`, `arvan`, `gitlab`, `gitea`, `hetzner`, `hetzner-robot`, `proxmox`, `oracle`, `30nama`, `kubernetes`, `talos`, `netbird`, `vlogs`, `mcp`, `freepbx`, `npm`, `tailscale`, `headscale`, `cpanel`, `whm`, `pgsql`, `mysql`, `mongo`, `sqlserver`, `kuma`, `s3`, `s3-aws`, `minio`) are not repeated here.
+> **Note:** the existing 30 modules (`mikrotik`, `cloudflare`, `arvan`, `gitlab`, `gitea`, `hetzner`, `hetzner-robot`, `proxmox`, `oracle`, `30nama`, `kubernetes`, `talos`, `netbird`, `vlogs`, `mcp`, `freepbx`, `npm`, `tailscale`, `headscale`, `cpanel`, `whm`, `pgsql`, `mysql`, `mongo`, `sqlserver`, `kuma`, `s3`, `s3-aws`, `minio`, `pihole`) are not repeated here.
 
 ---
 
@@ -292,24 +292,6 @@ label: "AdGuard Home"
 baseUrl: http://192.0.2.2:3000/control
 username: mcp
 password: change-me-password
-timeoutMs: 10000
-```
-
-### 17. pihole
-
-- **What:** Query log, domain lists (block/allow), stats, clients (v6 API).
-- **Why:** Same as AdGuard for people running Pi-hole instead.
-- **API:** REST v6 at `/api` with `X-FTL-SID` session (login via `POST /api/auth` with app password) or API token.
-- **Auth:** `baseUrl`, `appPassword` (or `apiToken`).
-- **Tools:** `pihole_api`.
-- **Transport:** REST (session handshake).
-
-```yaml
-id: pihole-main
-enabled: true
-label: "Pi-hole"
-baseUrl: http://192.0.2.2/api
-appPassword: change-me-app-password
 timeoutMs: 10000
 ```
 
@@ -1801,7 +1783,7 @@ timeoutMs: 30000
 
 - `docker` (6) — Unix socket HTTP client
 - `ssh` (29) — SSH exec client (key + password auth) + command allowlist
-- `unifi` (15), `pihole` (17), `wg-easy` (22), `n8n` (49) — login/session handshake (JWT/SID cookie), one shared helper covers all
+- `unifi` (15), `wg-easy` (22), `n8n` (49) — login/session handshake (JWT/SID cookie), one shared helper covers all
 - `contabo` (35), `keycloak` (45) — OAuth2 client-credentials helper
 - `aws` (33) — SigV4 helper already exists (`internal/s3sig`); remaining surface is EC2, Route53, IAM
 - `ovhcloud` (34) — OVH signature helper
@@ -1819,7 +1801,7 @@ timeoutMs: 30000
 
 **Shared helpers that unlock many modules at once:**
 
-- Session-cookie login + auto re-login → 3x-ui, s-ui, qbittorrent, pihole, synology, wg-easy, unifi
+- Session-cookie login + auto re-login → 3x-ui, s-ui, qbittorrent, synology, wg-easy, unifi (note: `internal/modules/pihole` already implements SID login + re-auth on 401 as a reference)
 - JWT login + refresh → marzban, argocd, bluesky (note: `internal/modules/npm` already implements JWT login + auto re-auth on 401 as a reference)
 - OAuth2 (client-credentials / refresh-token) → contabo, keycloak, x, reddit, youtube, google-workspace (note: `internal/modules/freepbx` already implements OAuth2 `client_credentials` token caching as a reference)
 - Request signing → ovhcloud, aapanel (note: `internal/s3sig` already implements AWS SigV4 for `s3`, `s3-aws`, and MinIO admin paths)

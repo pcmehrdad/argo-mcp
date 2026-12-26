@@ -51,6 +51,7 @@ var ExpectedToolNames = []string{
 	"s3_aws_ls_buckets",
 	"s3_aws_api",
 	"minio_api",
+	"pihole_api",
 }
 
 // HealthBody is GET /health JSON.
@@ -118,6 +119,7 @@ var ActiveModuleIDs = []string{
 	"s3",
 	"s3-aws",
 	"minio",
+	"pihole",
 }
 
 // REST tool success envelopes (generic *_api tools).

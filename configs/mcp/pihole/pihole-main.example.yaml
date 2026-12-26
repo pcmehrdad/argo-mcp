@@ -1,0 +1,12 @@
+# Pi-hole v6 REST API. Login is POST /api/auth with the app password;
+# later calls send X-FTL-SID. apiToken is accepted as an alias for appPassword.
+# baseUrl may be the host or the host plus /api.
+# GET is always allowed. POST/PUT/PATCH/DELETE need allowWrite: true.
+id: pihole-main
+enabled: true
+label: "Pi-hole"
+baseUrl: http://192.0.2.2/api
+appPassword: change-me-app-password
+allowWrite: false
+timeoutMs: 10000
+# tlsInsecure: true
