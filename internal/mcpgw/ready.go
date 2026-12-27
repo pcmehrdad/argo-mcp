@@ -3,6 +3,7 @@ package mcpgw
 import (
 	appserver "github.com/pcmehrdad/argo-mcp/internal/server"
 
+	"github.com/pcmehrdad/argo-mcp/internal/modules/amqp"
 	"github.com/pcmehrdad/argo-mcp/internal/modules/arvan"
 	"github.com/pcmehrdad/argo-mcp/internal/modules/cloudflare"
 	"github.com/pcmehrdad/argo-mcp/internal/modules/cpanel"
@@ -26,6 +27,7 @@ import (
 	"github.com/pcmehrdad/argo-mcp/internal/modules/pgsql"
 	"github.com/pcmehrdad/argo-mcp/internal/modules/pihole"
 	"github.com/pcmehrdad/argo-mcp/internal/modules/proxmox"
+	"github.com/pcmehrdad/argo-mcp/internal/modules/rabbitmq"
 	"github.com/pcmehrdad/argo-mcp/internal/modules/s3"
 	"github.com/pcmehrdad/argo-mcp/internal/modules/s3aws"
 	"github.com/pcmehrdad/argo-mcp/internal/modules/sqlserver"
@@ -71,6 +73,8 @@ func Ready() []appserver.ModuleStatus {
 		{"s3-aws", count(s3aws.ListPublic)},
 		{"minio", count(minio.ListPublic)},
 		{"pihole", count(pihole.ListPublic)},
+		{"rabbitmq", count(rabbitmq.ListPublic)},
+		{"amqp", count(amqp.ListPublic)},
 	}
 	out := make([]appserver.ModuleStatus, 0, len(checks))
 	for _, c := range checks {

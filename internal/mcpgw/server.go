@@ -3,6 +3,7 @@ package mcpgw
 import (
 	"github.com/mark3labs/mcp-go/server"
 
+	"github.com/pcmehrdad/argo-mcp/internal/modules/amqp"
 	"github.com/pcmehrdad/argo-mcp/internal/modules/arvan"
 	"github.com/pcmehrdad/argo-mcp/internal/modules/cloudflare"
 	"github.com/pcmehrdad/argo-mcp/internal/modules/cpanel"
@@ -27,6 +28,7 @@ import (
 	"github.com/pcmehrdad/argo-mcp/internal/modules/pgsql"
 	"github.com/pcmehrdad/argo-mcp/internal/modules/pihole"
 	"github.com/pcmehrdad/argo-mcp/internal/modules/proxmox"
+	"github.com/pcmehrdad/argo-mcp/internal/modules/rabbitmq"
 	"github.com/pcmehrdad/argo-mcp/internal/modules/s3"
 	"github.com/pcmehrdad/argo-mcp/internal/modules/s3aws"
 	"github.com/pcmehrdad/argo-mcp/internal/modules/sqlserver"
@@ -68,6 +70,8 @@ func New(configRoot string) *server.MCPServer {
 	s3aws.Init(configRoot)
 	minio.Init(configRoot)
 	pihole.Init(configRoot)
+	rabbitmq.Init(configRoot)
+	amqp.Init(configRoot)
 
 	s := server.NewMCPServer("argo-mcp", version.Version,
 		server.WithToolCapabilities(true),
@@ -104,6 +108,8 @@ func New(configRoot string) *server.MCPServer {
 	s3aws.Register(s)
 	minio.Register(s)
 	pihole.Register(s)
+	rabbitmq.Register(s)
+	amqp.Register(s)
 
 	return s
 }

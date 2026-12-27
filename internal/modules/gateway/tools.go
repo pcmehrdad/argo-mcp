@@ -11,6 +11,7 @@ import (
 
 	"github.com/pcmehrdad/argo-mcp/internal/contract"
 	"github.com/pcmehrdad/argo-mcp/internal/mcputil"
+	"github.com/pcmehrdad/argo-mcp/internal/modules/amqp"
 	"github.com/pcmehrdad/argo-mcp/internal/modules/arvan"
 	"github.com/pcmehrdad/argo-mcp/internal/modules/cloudflare"
 	"github.com/pcmehrdad/argo-mcp/internal/modules/cpanel"
@@ -34,6 +35,7 @@ import (
 	"github.com/pcmehrdad/argo-mcp/internal/modules/pgsql"
 	"github.com/pcmehrdad/argo-mcp/internal/modules/pihole"
 	"github.com/pcmehrdad/argo-mcp/internal/modules/proxmox"
+	"github.com/pcmehrdad/argo-mcp/internal/modules/rabbitmq"
 	"github.com/pcmehrdad/argo-mcp/internal/modules/s3"
 	"github.com/pcmehrdad/argo-mcp/internal/modules/s3aws"
 	"github.com/pcmehrdad/argo-mcp/internal/modules/sqlserver"
@@ -81,6 +83,8 @@ func activeModules() []moduleEntry {
 		{"s3-aws", "Amazon S3 (SigV4, virtual-hosted style, optional session token). Tools: s3_aws_ls_buckets, s3_aws_api", wrapList(s3aws.ListPublic)},
 		{"minio", "MinIO Console API (/api/v1, session cookie). Read-only default, writes need allowWrite. Tool: minio_api", wrapList(minio.ListPublic)},
 		{"pihole", "Pi-hole v6 REST API (/api, X-FTL-SID session). Read-only default, writes need allowWrite. Tool: pihole_api", wrapList(pihole.ListPublic)},
+		{"rabbitmq", "RabbitMQ Management HTTP API (/api, Basic or Bearer). Read-only default, writes need allowWrite. Tool: rabbitmq_api", wrapList(rabbitmq.ListPublic)},
+		{"amqp", "AMQP 0-9-1 publish/get/inspect. Read-only default; publish and consuming get need allowWrite. Tools: amqp_inspect, amqp_get, amqp_publish", wrapList(amqp.ListPublic)},
 	}
 }
 
@@ -136,7 +140,7 @@ func Register(s *server.MCPServer) {
 	})
 
 	s.AddTool(mcp.NewTool("list_instances",
-		mcp.WithDescription("List configured instances (ids/labels/endpoints only — secrets are never returned). Pass module to filter (e.g. mikrotik, proxmox, cloudflare, kubernetes, talos, netbird, vlogs, mcp, freepbx, npm, tailscale, headscale, cpanel, whm, kuma, pgsql, mysql, mongo, sqlserver, s3, s3-aws, minio, pihole, hetzner, hetzner-robot, gitlab, gitea, arvan, oracle, 30nama), or omit for all modules."),
+		mcp.WithDescription("List configured instances (ids/labels/endpoints only — secrets are never returned). Pass module to filter (e.g. mikrotik, proxmox, cloudflare, kubernetes, talos, netbird, vlogs, mcp, freepbx, npm, tailscale, headscale, cpanel, whm, kuma, pgsql, mysql, mongo, sqlserver, s3, s3-aws, minio, pihole, rabbitmq, amqp, hetzner, hetzner-robot, gitlab, gitea, arvan, oracle, 30nama), or omit for all modules."),
 		mcp.WithString("module", mcp.Description("Optional module id to filter by")),
 	), func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 		mod := strings.ToLower(strings.TrimSpace(mcputil.ArgString(req.GetArguments(), "module")))

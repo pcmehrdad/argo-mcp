@@ -8,7 +8,7 @@ A single-tenant **MCP gateway** written in Go. It exposes your infrastructure AP
 
 ## Features
 
-- **One endpoint, many backends:** 30 modules, each supporting multiple instances (e.g. several MikroTik routers or Proxmox nodes).
+- **One endpoint, many backends:** 32 modules, each supporting multiple instances (e.g. several MikroTik routers or Proxmox nodes).
 - **Drop-in YAML configs:** one file per instance under `configs/mcp/<module>/`, hot-reloaded every 2s — no restart needed.
 - **Fault-isolated loading:** a broken file is skipped with a warning; other instances keep working.
 - **Audit log:** every call is written to `audit.jsonl` with secrets redacted.
@@ -90,6 +90,7 @@ Each module reads its instances from `configs/mcp/<dir>/*.yaml` and exposes `<pr
 | Monitoring | `kuma` — Uptime Kuma (`kuma_status`, `kuma_api`, `kuma_socket`); read-only by default, Socket.IO writes need `allowWrite: true` |
 | Object storage | `s3` (`s3_ls_buckets`, `s3_usage`, `s3_api`) — any S3-compatible endpoint, SigV4; `s3-aws` (`s3_aws_ls_buckets`, `s3_aws_api`) — Amazon S3; `minio` (`minio_api`) — MinIO Console. Writes need `allowWrite: true` |
 | DNS | `pihole` — Pi-hole v6 REST (`pihole_api`); session login, writes need `allowWrite: true` |
+| Messaging | `rabbitmq` (`rabbitmq_api`) — Management HTTP; `amqp` (`amqp_inspect`, `amqp_get`, `amqp_publish`) — AMQP 0-9-1. Writes need `allowWrite: true` |
 | Other | `30nama` (also `30nama_search`, `30nama_title`, `30nama_downloads`) |
 
 Full inventory — every module, its tools, config keys and example file — lives in **[Modules.md](Modules.md)**. Candidate future modules are in **[Future-List.md](Future-List.md)**.
@@ -134,6 +135,21 @@ Full inventory — every module, its tools, config keys and example file — liv
 - Login is `POST /api/auth` with `{"password": ...}` from `appPassword` (`apiToken` and `password` are aliases). Pi-hole v6 has no static API token; the returned session id is sent as `X-FTL-SID`. The session is reused and refreshed on 401.
 - `pihole_api` covers the query log (`/queries`), stats (`/stats/summary`, `/stats/top_domains`, `/stats/top_clients`), domain lists (`/domains`, `/lists`), clients (`/clients`), and blocking (`/dns/blocking`).
 - GET is always allowed. POST, PUT, PATCH and DELETE require `allowWrite: true`. An app password can change lists and blocking; changing Pi-hole configuration needs `webserver.api.app_sudo` on the Pi-hole itself.
+
+### RabbitMQ (`rabbitmq`)
+
+- Talks to the Management HTTP API on the management port (default `15672`), not AMQP on `5672`.
+- Auth is HTTP Basic (`username` + `password`) with a user tagged `monitoring`, `management`, or `administrator`. `apiToken` sends `Authorization: Bearer` when OAuth is enabled.
+- `rabbitmq_api` path is relative to `/api`, for example `/overview`, `/queues`, `/exchanges`, `/vhosts`, `/connections`, `/nodes`. The default vhost `/` must be encoded as `%2F`.
+- Queue and exchange lists can be large; pass `page` and `page_size` (max 500) in `query`.
+- GET is always allowed. PUT, POST, PATCH and DELETE require `allowWrite: true`.
+
+### AMQP (`amqp`)
+
+- Talks AMQP 0-9-1 on the broker port (default `5672`). Queue listing and cluster overview stay on the `rabbitmq` management module.
+- `amqp_inspect` does a passive declare and returns message and consumer counts. `amqp_get` defaults to `requeue: true` (peek). `requeue: false` acks the message and needs `allowWrite: true`.
+- `amqp_publish` waits for a broker confirm and needs `allowWrite: true`. An empty `exchange` uses the default exchange; `routing_key` is then the queue name.
+- Config accepts `url` (`amqp://` or `amqps://`) or `host` + `port`, plus `username`, `password`, and `vhost` (default `/`).
 
 ### Environment variables
 

@@ -4,7 +4,7 @@ Candidate modules for the argo-mcp gateway. Each follows the current v2+ pattern
 
 Auth column: what the instance YAML stores. `Transport` column: `REST` = fits the current `internal/upstream` HTTP pattern; otherwise note what is special.
 
-> **Note:** the existing 30 modules (`mikrotik`, `cloudflare`, `arvan`, `gitlab`, `gitea`, `hetzner`, `hetzner-robot`, `proxmox`, `oracle`, `30nama`, `kubernetes`, `talos`, `netbird`, `vlogs`, `mcp`, `freepbx`, `npm`, `tailscale`, `headscale`, `cpanel`, `whm`, `pgsql`, `mysql`, `mongo`, `sqlserver`, `kuma`, `s3`, `s3-aws`, `minio`, `pihole`) are not repeated here.
+> **Note:** the existing 32 modules (`mikrotik`, `cloudflare`, `arvan`, `gitlab`, `gitea`, `hetzner`, `hetzner-robot`, `proxmox`, `oracle`, `30nama`, `kubernetes`, `talos`, `netbird`, `vlogs`, `mcp`, `freepbx`, `npm`, `tailscale`, `headscale`, `cpanel`, `whm`, `pgsql`, `mysql`, `mongo`, `sqlserver`, `kuma`, `s3`, `s3-aws`, `minio`, `pihole`, `rabbitmq`, `amqp`) are not repeated here.
 
 ---
 

@@ -1,0 +1,14 @@
+# RabbitMQ Management HTTP API (default port 15672), not the AMQP port 5672.
+# Auth is HTTP Basic with a user that has a management tag, or apiToken as Bearer.
+# GET is always allowed. PUT/POST/PATCH/DELETE need allowWrite: true.
+# Encode the default vhost "/" as %2F in paths, e.g. /queues/%2F.
+id: rabbitmq-main
+enabled: true
+label: "RabbitMQ"
+baseUrl: http://192.0.2.10:15672
+username: change-me-user
+password: change-me-password
+# apiToken: change-me-oauth-token
+allowWrite: false
+timeoutMs: 15000
+# tlsInsecure: true

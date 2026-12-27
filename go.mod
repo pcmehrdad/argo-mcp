@@ -10,6 +10,7 @@ require (
 	github.com/jackc/pgx/v5 v5.14.0
 	github.com/mark3labs/mcp-go v1.10.0
 	github.com/microsoft/go-mssqldb v1.12.0
+	github.com/rabbitmq/amqp091-go v1.17.0
 	github.com/siderolabs/talos/pkg/machinery v1.15.0
 	go.mongodb.org/mongo-driver/v2 v2.11.0
 	google.golang.org/grpc v1.86.0

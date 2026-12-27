@@ -52,6 +52,10 @@ var ExpectedToolNames = []string{
 	"s3_aws_api",
 	"minio_api",
 	"pihole_api",
+	"rabbitmq_api",
+	"amqp_inspect",
+	"amqp_get",
+	"amqp_publish",
 }
 
 // HealthBody is GET /health JSON.
@@ -120,6 +124,8 @@ var ActiveModuleIDs = []string{
 	"s3-aws",
 	"minio",
 	"pihole",
+	"rabbitmq",
+	"amqp",
 }
 
 // REST tool success envelopes (generic *_api tools).

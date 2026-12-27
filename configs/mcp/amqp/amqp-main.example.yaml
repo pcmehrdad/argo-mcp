@@ -1,0 +1,14 @@
+# AMQP 0-9-1 client (default port 5672). Management HTTP belongs to the rabbitmq module.
+# amqp_inspect and amqp_get with requeue=true are read-only.
+# amqp_publish and amqp_get with requeue=false need allowWrite: true.
+id: amqp-main
+enabled: true
+label: "AMQP"
+url: amqp://192.0.2.10:5672
+username: change-me-user
+password: change-me-password
+vhost: /
+allowWrite: false
+timeoutMs: 10000
+# tls: true
+# tlsInsecure: true
