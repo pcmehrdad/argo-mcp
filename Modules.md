@@ -145,6 +145,7 @@ The full flat list is pinned in [`internal/contract/tools.go`](internal/contract
 | `enabled` | bool | `true` | Set to `false` to keep the file but skip the instance. |
 | `label` | string | `""` | Human-readable name returned by `list_instances`. |
 | `timeoutMs` | int | module default | Per-request timeout in milliseconds. |
+| `proxy` | string | unused | Optional outbound proxy for this instance only. Accepted: `socks5://[user:pass@]host:port`, `socks5h://[user:pass@]host:port`, `http://[user:pass@]host:port`. Scheme is case-insensitive. Missing, empty, or whitespace-only keeps the current no-instance-proxy behavior (HTTP clients still honor environment proxies; raw dialers connect directly). When set, that instance sends upstream traffic through this proxy only and environment proxies are ignored for it. `socks5` resolves DNS locally and sends the IP to the proxy; `socks5h` sends the hostname so the proxy resolves it. Passwords in `proxy` are secrets: they are never returned by `list_instances`. An invalid `proxy` skips that instance file with a warning. |
 
 ### Module-specific keys
 

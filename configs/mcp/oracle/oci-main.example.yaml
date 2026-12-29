@@ -24,3 +24,7 @@ keyFile: oci-main.pem
 # Optional: defaults to tenancyOcid (root compartment), same as oci_lib.Account.compartment_id
 # compartmentId: ocid1.compartment.oc1..change-me
 timeoutMs: 30000
+
+# Optional outbound proxy for this instance only. Omit or leave empty to dial direct.
+# proxy: "socks5h://user:pass@host:port"
+# also accepted: socks5://..., socks5h://host:port, http://user:pass@host:port, http://host:port

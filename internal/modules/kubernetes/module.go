@@ -22,6 +22,7 @@ import (
 
 	"github.com/pcmehrdad/argo-mcp/internal/configstore"
 	"github.com/pcmehrdad/argo-mcp/internal/mcputil"
+	"github.com/pcmehrdad/argo-mcp/internal/proxy"
 	"github.com/pcmehrdad/argo-mcp/internal/upstream"
 )
 
@@ -29,6 +30,7 @@ type Credentials struct {
 	ID, Label, KubeconfigPath, Context, Namespace string
 	Timeout                                       time.Duration
 	Insecure                                      bool
+	Proxy                                         string
 }
 
 type Public struct {
@@ -51,6 +53,7 @@ type fileDoc struct {
 	TimeoutMs   int    `yaml:"timeoutMs"`
 	Insecure    *bool  `yaml:"insecure"`
 	TLSInsecure *bool  `yaml:"tlsInsecure"`
+	Proxy       string `yaml:"proxy"`
 }
 
 var cache *configstore.Cache[Credentials]
@@ -73,7 +76,7 @@ func Init(configRoot string) {
 }
 
 func credFingerprint(creds Credentials) string {
-	return fmt.Sprintf("%s|%s|%s|%t|%s", creds.KubeconfigPath, creds.Context, creds.Namespace, creds.Insecure, creds.Timeout)
+	return fmt.Sprintf("%s|%s|%s|%t|%s|%s", creds.KubeconfigPath, creds.Context, creds.Namespace, creds.Insecure, creds.Timeout, creds.Proxy)
 }
 
 func httpClientFor(creds Credentials) (*http.Client, string, error) {
@@ -150,6 +153,11 @@ func loadAll(dir string) ([]Credentials, error) {
 		if doc.Enabled != nil && !*doc.Enabled {
 			continue
 		}
+		proxyURL, perr := proxy.Normalize(doc.Proxy)
+		if perr != nil {
+			configstore.SkipWarn("kubernetes", path, perr)
+			continue
+		}
 		kc := strings.TrimSpace(doc.Kubeconfig)
 		if kc == "" {
 			kc = strings.TrimSpace(doc.Kubeconfig2)
@@ -183,7 +191,7 @@ func loadAll(dir string) ([]Credentials, error) {
 			ID: doc.ID, Label: label, KubeconfigPath: kcPath,
 			Context: strings.TrimSpace(doc.Context), Namespace: strings.TrimSpace(doc.Namespace),
 			Timeout: time.Duration(timeout) * time.Millisecond, Insecure: insecure,
-		})
+			Proxy: proxyURL})
 	}
 	return out, nil
 }
@@ -235,6 +243,11 @@ func restConfig(creds Credentials) (*rest.Config, error) {
 		cfg.Insecure = true
 		cfg.CAData = nil
 		cfg.CAFile = ""
+	}
+	if pf, err := proxy.ProxyFunc(creds.Proxy); err != nil {
+		return nil, err
+	} else if pf != nil {
+		cfg.Proxy = pf
 	}
 	return cfg, nil
 }

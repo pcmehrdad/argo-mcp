@@ -20,3 +20,7 @@ password: change-me-password    # Socket.IO + HTTP fallback
 allowWrite: false               # set true to allow mutating kuma_socket events
 timeoutMs: 30000
 # tlsInsecure: true             # only for self-signed certs on a trusted LAN
+
+# Optional outbound proxy for this instance only. Omit or leave empty to dial direct.
+# proxy: "socks5h://user:pass@host:port"
+# also accepted: socks5://..., socks5h://host:port, http://user:pass@host:port, http://host:port

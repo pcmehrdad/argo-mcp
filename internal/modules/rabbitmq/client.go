@@ -10,6 +10,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/pcmehrdad/argo-mcp/internal/proxy"
 )
 
 const maxBodyBytes = 16 << 20
@@ -44,6 +46,7 @@ func clientFor(c Credentials) *client {
 	if c.TLSInsecure {
 		tr.TLSClientConfig = &tls.Config{InsecureSkipVerify: true} //nolint:gosec // instance opt-in
 	}
+	_ = proxy.ApplyTransport(tr, c.Proxy)
 	cl := &client{creds: c, http: &http.Client{Transport: tr, Timeout: c.Timeout}}
 	pool[c.ID] = cl
 	return cl

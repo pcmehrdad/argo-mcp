@@ -3,16 +3,16 @@ package upstream
 import (
 	"bytes"
 	"context"
-	"crypto/tls"
 	"encoding/json"
 	"fmt"
 	"io"
-	"net"
 	"net/http"
 	"net/url"
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/pcmehrdad/argo-mcp/internal/proxy"
 )
 
 const MaxResponseBytes = 32 << 20 // 32 MiB
@@ -31,17 +31,19 @@ type Result struct {
 }
 
 type Request struct {
-	Method       string
-	BaseURL      string
-	Path         string
-	Query        map[string]any
-	Headers      map[string]string
-	Body         any
-	BodyBytes    []byte
-	ContentType  string
-	Timeout      time.Duration
-	TLSInsecure  bool
-	ForceHTTP1   bool
+	Method      string
+	BaseURL     string
+	Path        string
+	Query       map[string]any
+	Headers     map[string]string
+	Body        any
+	BodyBytes   []byte
+	ContentType string
+	Timeout     time.Duration
+	TLSInsecure bool
+	ForceHTTP1  bool
+	// Proxy is the per-instance proxy URL. Empty means use environment proxies.
+	Proxy        string
 	ExpandPath   func(path string) (string, error)
 	EncodeBody   func(body any) (contentType string, raw []byte, err error)
 	MaxBodyBytes int64 // 0 = MaxResponseBytes
@@ -163,13 +165,16 @@ func Do(ctx context.Context, req Request) (*Result, error) {
 		httpReq.Header.Set(k, v)
 	}
 
-	client := sharedClient(req.TLSInsecure, req.ForceHTTP1)
+	client, err := sharedClient(req.TLSInsecure, req.ForceHTTP1, req.Proxy)
+	if err != nil {
+		return nil, err
+	}
 	res, err := client.Do(httpReq)
 	if err != nil {
 		if ctx.Err() != nil {
 			return nil, fmt.Errorf("timeout after %s (%s %s)", timeout, method, u.Path)
 		}
-		return nil, fmt.Errorf("%s %s: %w", method, u.Path, err)
+		return nil, redactProxyErr(fmt.Errorf("%s %s: %w", method, u.Path, err), req.Proxy)
 	}
 	defer res.Body.Close()
 
@@ -299,37 +304,62 @@ func DefaultExpandPath(path, baseURL string) (string, error) {
 	return p, nil
 }
 
-func sharedClient(tlsInsecure, forceHTTP1 bool) *http.Client {
-	key := [2]bool{tlsInsecure, forceHTTP1}
+func sharedClient(tlsInsecure, forceHTTP1 bool, proxyRaw string) (*http.Client, error) {
+	norm, err := proxy.Normalize(proxyRaw)
+	if err != nil {
+		return nil, err
+	}
+	key := clientKey{tlsInsecure: tlsInsecure, forceHTTP1: forceHTTP1, proxy: norm}
 	clientsMu.Lock()
 	defer clientsMu.Unlock()
 	if c, ok := clients[key]; ok {
-		return c
+		return c, nil
 	}
-	tr := &http.Transport{
-		Proxy: http.ProxyFromEnvironment,
-		DialContext: (&net.Dialer{
-			Timeout:   10 * time.Second,
-			KeepAlive: 30 * time.Second,
-		}).DialContext,
-		MaxIdleConns:          100,
-		IdleConnTimeout:       90 * time.Second,
-		TLSHandshakeTimeout:   10 * time.Second,
-		ExpectContinueTimeout: 1 * time.Second,
-		ForceAttemptHTTP2:     !forceHTTP1,
-	}
-	if forceHTTP1 {
-		tr.TLSNextProto = map[string]func(authority string, c *tls.Conn) http.RoundTripper{}
-	}
-	if tlsInsecure {
-		tr.TLSClientConfig = &tls.Config{InsecureSkipVerify: true} //nolint:gosec // LAN self-signed
+	tr, err := proxy.NewTransport(norm, tlsInsecure, forceHTTP1)
+	if err != nil {
+		return nil, err
 	}
 	c := &http.Client{Transport: tr}
 	clients[key] = c
-	return c
+	return c, nil
+}
+
+func redactProxyErr(err error, proxyRaw string) error {
+	if err == nil {
+		return nil
+	}
+	raw := strings.TrimSpace(proxyRaw)
+	if raw == "" {
+		return err
+	}
+	msg := err.Error()
+	red := proxy.Redact(raw)
+	if strings.Contains(msg, raw) {
+		msg = strings.ReplaceAll(msg, raw, red)
+	}
+	if u, perr := proxy.Parse(raw); perr == nil && u != nil && u.User != nil {
+		if pass, ok := u.User.Password(); ok && pass != "" && strings.Contains(msg, pass) {
+			msg = strings.ReplaceAll(msg, pass, "")
+		}
+	}
+	if msg == err.Error() {
+		return err
+	}
+	return fmt.Errorf("%s", msg)
+}
+
+type clientKey struct {
+	tlsInsecure bool
+	forceHTTP1  bool
+	proxy       string
 }
 
 var (
 	clientsMu sync.Mutex
-	clients   = map[[2]bool]*http.Client{}
+	clients   = map[clientKey]*http.Client{}
 )
+
+// SharedClientForTest returns the cached client identity for cache-isolation tests.
+func SharedClientForTest(tlsInsecure, forceHTTP1 bool, proxyRaw string) (*http.Client, error) {
+	return sharedClient(tlsInsecure, forceHTTP1, proxyRaw)
+}

@@ -19,6 +19,7 @@ import (
 
 	"github.com/pcmehrdad/argo-mcp/internal/configstore"
 	"github.com/pcmehrdad/argo-mcp/internal/mcputil"
+	"github.com/pcmehrdad/argo-mcp/internal/proxy"
 	"github.com/pcmehrdad/argo-mcp/internal/upstream"
 )
 
@@ -35,6 +36,7 @@ type Credentials struct {
 	UserAgent, Platform, AppVersion       string
 	Timeout                               time.Duration
 	TLSInsecure                           bool
+	Proxy                                 string
 }
 
 type Public struct {
@@ -65,6 +67,7 @@ type fileDoc struct {
 	AppVersion        string `yaml:"appVersion"`
 	TimeoutMs         int    `yaml:"timeoutMs"`
 	TLSInsecure       *bool  `yaml:"tlsInsecure"`
+	Proxy             string `yaml:"proxy"`
 }
 
 var (
@@ -127,6 +130,11 @@ func loadAll(dir string) ([]Credentials, error) {
 			continue
 		}
 		if doc.Enabled != nil && !*doc.Enabled {
+			continue
+		}
+		proxyURL, perr := proxy.Normalize(doc.Proxy)
+		if perr != nil {
+			configstore.SkipWarn("30nama", path, perr)
 			continue
 		}
 		apiKey := strings.TrimSpace(doc.APIKey)
@@ -197,7 +205,7 @@ func loadAll(dir string) ([]Credentials, error) {
 			ID: doc.ID, Label: label, APIKey: apiKey, UserToken: userToken, BaseURL: base,
 			PreferredProtocol: proto, EndpointBackupURL: backup, UserAgent: ua, Platform: platform,
 			AppVersion: appVer, Timeout: time.Duration(timeout) * time.Millisecond, TLSInsecure: tlsInsecure,
-		})
+			Proxy: proxyURL})
 	}
 	return out, nil
 }
@@ -230,14 +238,17 @@ func resolve(id string) (Credentials, error) {
 	return Credentials{}, fmt.Errorf("Unknown 30nama instance: %s. Add configs/mcp/30nama/%s.yaml", id, id)
 }
 
-func fetchBackupHost(backupURL string, timeout time.Duration) (string, error) {
+func fetchBackupHost(backupURL string, timeout time.Duration, proxyRaw string, tlsInsecure bool) (string, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), min(timeout, 15*time.Second))
 	defer cancel()
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, backupURL, nil)
 	if err != nil {
 		return "", err
 	}
-	client := &http.Client{Timeout: min(timeout, 15*time.Second)}
+	client, err := proxy.HTTPClient(proxyRaw, tlsInsecure, false, min(timeout, 15*time.Second))
+	if err != nil {
+		return "", err
+	}
 	res, err := client.Do(req)
 	if err != nil {
 		return "", err
@@ -269,7 +280,7 @@ func resolvedBase(creds *Credentials) (string, error) {
 	if v, ok := baseCache.Load(creds.ID); ok {
 		return v.(string), nil
 	}
-	host, err := fetchBackupHost(creds.EndpointBackupURL, creds.Timeout)
+	host, err := fetchBackupHost(creds.EndpointBackupURL, creds.Timeout, creds.Proxy, creds.TLSInsecure)
 	if err != nil {
 		return "", err
 	}
@@ -354,8 +365,7 @@ func callAPI(ctx context.Context, creds Credentials, path string, fields map[str
 				p = "/" + p
 			}
 			return p, nil
-		},
-	})
+		}, Proxy: creds.Proxy})
 	if err != nil {
 		return nil, err
 	}

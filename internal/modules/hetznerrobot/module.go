@@ -16,12 +16,14 @@ import (
 
 	"github.com/pcmehrdad/argo-mcp/internal/configstore"
 	"github.com/pcmehrdad/argo-mcp/internal/mcputil"
+	"github.com/pcmehrdad/argo-mcp/internal/proxy"
 	"github.com/pcmehrdad/argo-mcp/internal/upstream"
 )
 
 type Credentials struct {
 	ID, Label, User, Password, BaseURL string
 	Timeout                            time.Duration
+	Proxy                              string
 }
 
 type Public struct {
@@ -41,6 +43,7 @@ type fileDoc struct {
 	Password  string `yaml:"password"`
 	BaseURL   string `yaml:"baseUrl"`
 	TimeoutMs int    `yaml:"timeoutMs"`
+	Proxy     string `yaml:"proxy"`
 }
 
 var cache *configstore.Cache[Credentials]
@@ -78,6 +81,11 @@ func loadAll(dir string) ([]Credentials, error) {
 		if doc.Enabled != nil && !*doc.Enabled {
 			continue
 		}
+		proxyURL, perr := proxy.Normalize(doc.Proxy)
+		if perr != nil {
+			configstore.SkipWarn("hetzner-robot", path, perr)
+			continue
+		}
 		user := strings.TrimSpace(doc.User)
 		if user == "" {
 			user = strings.TrimSpace(doc.Username)
@@ -106,7 +114,7 @@ func loadAll(dir string) ([]Credentials, error) {
 		out = append(out, Credentials{
 			ID: doc.ID, Label: label, User: user, Password: string(doc.Password),
 			BaseURL: base, Timeout: time.Duration(timeout) * time.Millisecond,
-		})
+			Proxy: proxyURL})
 	}
 	return out, nil
 }
@@ -227,8 +235,7 @@ func Register(s *server.MCPServer) {
 					return "", nil, fmt.Errorf("body must be an object or a raw application/x-www-form-urlencoded string")
 				}
 			},
-			Body: args["body"],
-		})
+			Body: args["body"], Proxy: creds.Proxy})
 		if err != nil {
 			if he, ok := err.(*upstream.HTTPError); ok && he.Status == 401 {
 				err = fmt.Errorf("%s (auth failed — do not retry; 3 failures block this IP for 10 minutes)", he.Error())

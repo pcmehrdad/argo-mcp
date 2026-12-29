@@ -4,10 +4,13 @@ import (
 	"context"
 	"crypto/tls"
 	"fmt"
+	"net"
 	"time"
 	"unicode/utf8"
 
 	amqp091 "github.com/rabbitmq/amqp091-go"
+
+	"github.com/pcmehrdad/argo-mcp/internal/proxy"
 )
 
 const maxBodyBytes = 1 << 20
@@ -18,8 +21,16 @@ type session struct {
 }
 
 func open(c Credentials) (*session, error) {
+	dial, err := proxy.DialContext(c.Proxy, c.Timeout)
+	if err != nil {
+		return nil, err
+	}
 	cfg := amqp091.Config{
-		Dial:      amqp091.DefaultDial(c.Timeout),
+		Dial: func(network, addr string) (net.Conn, error) {
+			ctx, cancel := context.WithTimeout(context.Background(), c.Timeout)
+			defer cancel()
+			return dial(ctx, network, addr)
+		},
 		Heartbeat: 10 * time.Second,
 		Locale:    "en_US",
 		Vhost:     c.Vhost,

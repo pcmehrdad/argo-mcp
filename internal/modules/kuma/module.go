@@ -23,6 +23,7 @@ import (
 
 	"github.com/pcmehrdad/argo-mcp/internal/configstore"
 	"github.com/pcmehrdad/argo-mcp/internal/mcputil"
+	"github.com/pcmehrdad/argo-mcp/internal/proxy"
 	"github.com/pcmehrdad/argo-mcp/internal/upstream"
 )
 
@@ -33,6 +34,7 @@ type Credentials struct {
 	AllowWrite         bool
 	Timeout            time.Duration
 	TLSInsecure        bool
+	Proxy              string
 }
 
 type Public struct {
@@ -56,6 +58,7 @@ type fileDoc struct {
 	AllowWrite  *bool  `yaml:"allowWrite"`
 	TimeoutMs   int    `yaml:"timeoutMs"`
 	TLSInsecure *bool  `yaml:"tlsInsecure"`
+	Proxy       string `yaml:"proxy"`
 }
 
 var cache *configstore.Cache[Credentials]
@@ -93,12 +96,17 @@ func loadAll(dir string) ([]Credentials, error) {
 		if doc.Enabled != nil && !*doc.Enabled {
 			continue
 		}
+		proxyURL, perr := proxy.Normalize(doc.Proxy)
+		if perr != nil {
+			configstore.SkipWarn("kuma", path, perr)
+			continue
+		}
 		c := Credentials{
 			ID: doc.ID, BaseURL: strings.TrimSpace(doc.BaseURL),
 			Username: strings.TrimSpace(doc.Username), Password: doc.Password,
 			APIKey: strings.TrimSpace(doc.APIKey),
 			Token:  strings.TrimSpace(doc.Token),
-		}
+			Proxy:  proxyURL}
 		if doc.AllowWrite != nil {
 			c.AllowWrite = *doc.AllowWrite
 		}
@@ -123,6 +131,7 @@ func loadAll(dir string) ([]Credentials, error) {
 		if doc.TLSInsecure != nil {
 			c.TLSInsecure = *doc.TLSInsecure
 		}
+		c.Proxy = proxyURL
 		seen[doc.ID] = path
 		out = append(out, c)
 	}
@@ -207,8 +216,7 @@ func (c Credentials) get(ctx context.Context, path string, query map[string]any,
 		}
 		res, err := upstream.Do(ctx, upstream.Request{
 			Method: "GET", BaseURL: c.BaseURL, Path: path, Query: query, Headers: h,
-			Timeout: c.Timeout, TLSInsecure: c.TLSInsecure,
-		})
+			Timeout: c.Timeout, TLSInsecure: c.TLSInsecure, Proxy: c.Proxy})
 		if err == nil {
 			return res, nil
 		}

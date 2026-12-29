@@ -25,6 +25,7 @@ import (
 
 	"github.com/pcmehrdad/argo-mcp/internal/configstore"
 	"github.com/pcmehrdad/argo-mcp/internal/mcputil"
+	"github.com/pcmehrdad/argo-mcp/internal/proxy"
 	"github.com/pcmehrdad/argo-mcp/internal/version"
 )
 
@@ -40,6 +41,7 @@ type Credentials struct {
 	Timeout        time.Duration
 	TLSInsecure    bool
 	fingerprint    string
+	Proxy          string
 }
 
 type Public struct {
@@ -62,6 +64,7 @@ type fileDoc struct {
 	Headers     map[string]string `yaml:"headers"`
 	TimeoutMs   int               `yaml:"timeoutMs"`
 	TLSInsecure *bool             `yaml:"tlsInsecure"`
+	Proxy       string            `yaml:"proxy"`
 }
 
 var cache *configstore.Cache[Credentials]
@@ -99,6 +102,11 @@ func loadAll(dir string) ([]Credentials, error) {
 		if doc.Enabled != nil && !*doc.Enabled {
 			continue
 		}
+		proxyURL, perr := proxy.Normalize(doc.Proxy)
+		if perr != nil {
+			configstore.SkipWarn("mcp", path, perr)
+			continue
+		}
 		u, err := normalizeURL(firstNonEmpty(doc.URL, doc.BaseURL))
 		if err != nil {
 			configstore.SkipWarn("mcp", path, err)
@@ -126,8 +134,9 @@ func loadAll(dir string) ([]Credentials, error) {
 		c := Credentials{
 			ID: doc.ID, Label: label, URL: u, Headers: headers, Token: token,
 			Timeout: time.Duration(timeout) * time.Millisecond, TLSInsecure: tlsInsecure,
-		}
+			Proxy: proxyURL}
 		c.fingerprint = fingerprint(c)
+		c.Proxy = proxyURL
 		seen[doc.ID] = path
 		out = append(out, c)
 	}
@@ -163,7 +172,8 @@ func fingerprint(c Credentials) string {
 		Token       string
 		TLSInsecure bool
 		Timeout     time.Duration
-	}{c.URL, c.Headers, c.Token, c.TLSInsecure, c.Timeout})
+		Proxy       string
+	}{c.URL, c.Headers, c.Token, c.TLSInsecure, c.Timeout, c.Proxy})
 	return string(b)
 }
 
@@ -245,6 +255,7 @@ func newHTTPClient(c Credentials) *http.Client {
 	if c.TLSInsecure {
 		tr.TLSClientConfig = &tls.Config{InsecureSkipVerify: true} //nolint:gosec // LAN self-signed
 	}
+	_ = proxy.ApplyTransport(tr, c.Proxy)
 	return &http.Client{Transport: tr}
 }
 

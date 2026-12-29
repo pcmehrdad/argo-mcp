@@ -14,12 +14,14 @@ import (
 
 	"github.com/pcmehrdad/argo-mcp/internal/configstore"
 	"github.com/pcmehrdad/argo-mcp/internal/mcputil"
+	"github.com/pcmehrdad/argo-mcp/internal/proxy"
 	"github.com/pcmehrdad/argo-mcp/internal/upstream"
 )
 
 type Credentials struct {
 	ID, Label, APIToken, BaseURL string
 	Timeout                      time.Duration
+	Proxy                        string
 }
 
 type Public struct {
@@ -37,6 +39,7 @@ type fileDoc struct {
 	Token     string `yaml:"token"`
 	BaseURL   string `yaml:"baseUrl"`
 	TimeoutMs int    `yaml:"timeoutMs"`
+	Proxy     string `yaml:"proxy"`
 }
 
 var cache *configstore.Cache[Credentials]
@@ -74,6 +77,11 @@ func loadAll(dir string) ([]Credentials, error) {
 		if doc.Enabled != nil && !*doc.Enabled {
 			continue
 		}
+		proxyURL, perr := proxy.Normalize(doc.Proxy)
+		if perr != nil {
+			configstore.SkipWarn("hetzner", path, perr)
+			continue
+		}
 		tok := strings.TrimSpace(doc.APIToken)
 		if tok == "" {
 			tok = strings.TrimSpace(doc.Token)
@@ -95,7 +103,7 @@ func loadAll(dir string) ([]Credentials, error) {
 			label = doc.ID
 		}
 		seen[doc.ID] = path
-		out = append(out, Credentials{ID: doc.ID, Label: label, APIToken: tok, BaseURL: base, Timeout: time.Duration(timeout) * time.Millisecond})
+		out = append(out, Credentials{ID: doc.ID, Label: label, APIToken: tok, BaseURL: base, Timeout: time.Duration(timeout) * time.Millisecond, Proxy: proxyURL})
 	}
 	return out, nil
 }
@@ -145,8 +153,7 @@ func Register(s *server.MCPServer) {
 		}
 		res, err := upstream.Do(ctx, upstream.Request{
 			Method: method, BaseURL: creds.BaseURL, Path: path, Query: mcputil.ArgMap(args, "query"), Body: args["body"],
-			Timeout: creds.Timeout, Headers: map[string]string{"Authorization": "Bearer " + creds.APIToken},
-		})
+			Timeout: creds.Timeout, Headers: map[string]string{"Authorization": "Bearer " + creds.APIToken}, Proxy: creds.Proxy})
 		if err != nil {
 			return mcputil.TextErr("hetzner_api", auditArgs, err), nil
 		}

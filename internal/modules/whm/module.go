@@ -18,6 +18,7 @@ import (
 	"github.com/pcmehrdad/argo-mcp/internal/configstore"
 	"github.com/pcmehrdad/argo-mcp/internal/cpanelclient"
 	"github.com/pcmehrdad/argo-mcp/internal/mcputil"
+	"github.com/pcmehrdad/argo-mcp/internal/proxy"
 	"github.com/pcmehrdad/argo-mcp/internal/upstream"
 )
 
@@ -26,6 +27,7 @@ type Credentials struct {
 	APIToken, AccessHash         string
 	Timeout                      time.Duration
 	TLSInsecure                  bool
+	Proxy                        string
 }
 
 type Public struct {
@@ -49,6 +51,7 @@ type fileDoc struct {
 	AccessHash  string `yaml:"accessHash"`
 	TimeoutMs   int    `yaml:"timeoutMs"`
 	TLSInsecure *bool  `yaml:"tlsInsecure"`
+	Proxy       string `yaml:"proxy"`
 }
 
 var cache *configstore.Cache[Credentials]
@@ -86,6 +89,11 @@ func loadAll(dir string) ([]Credentials, error) {
 		if doc.Enabled != nil && !*doc.Enabled {
 			continue
 		}
+		proxyURL, perr := proxy.Normalize(doc.Proxy)
+		if perr != nil {
+			configstore.SkipWarn("whm", path, perr)
+			continue
+		}
 		base, err := cpanelclient.NormalizeBase(firstNonEmpty(doc.BaseURL, doc.URL), "/json-api")
 		if err != nil {
 			configstore.SkipWarn("whm", path, err)
@@ -115,7 +123,7 @@ func loadAll(dir string) ([]Credentials, error) {
 			ID: doc.ID, Label: label, BaseURL: base, Username: user,
 			APIToken: tok, AccessHash: hash,
 			Timeout: time.Duration(timeout) * time.Millisecond, TLSInsecure: tlsInsecure,
-		})
+			Proxy: proxyURL})
 	}
 	return out, nil
 }
@@ -214,8 +222,7 @@ func Register(s *server.MCPServer) {
 				"Accept":        "application/json",
 			},
 			Timeout:     creds.Timeout,
-			TLSInsecure: creds.TLSInsecure,
-		}
+			TLSInsecure: creds.TLSInsecure, Proxy: creds.Proxy}
 		if method == http.MethodPost && args["body"] != nil {
 			uReq.Body = args["body"]
 			uReq.EncodeBody = cpanelclient.EncodeForm

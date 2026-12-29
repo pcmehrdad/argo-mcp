@@ -14,6 +14,7 @@ import (
 
 	"github.com/pcmehrdad/argo-mcp/internal/configstore"
 	"github.com/pcmehrdad/argo-mcp/internal/mcputil"
+	"github.com/pcmehrdad/argo-mcp/internal/proxy"
 	"github.com/pcmehrdad/argo-mcp/internal/upstream"
 )
 
@@ -30,6 +31,7 @@ type Credentials struct {
 	Accounts  []AccountMeta
 	BaseURL   string
 	Timeout   time.Duration
+	Proxy     string
 }
 
 type Public struct {
@@ -55,6 +57,7 @@ type fileDoc struct {
 	} `yaml:"accounts"`
 	BaseURL   string `yaml:"baseUrl"`
 	TimeoutMs int    `yaml:"timeoutMs"`
+	Proxy     string `yaml:"proxy"`
 }
 
 var cache *configstore.Cache[Credentials]
@@ -90,6 +93,11 @@ func loadAll(dir string) ([]Credentials, error) {
 			continue
 		}
 		if doc.Enabled != nil && !*doc.Enabled {
+			continue
+		}
+		proxyURL, perr := proxy.Normalize(doc.Proxy)
+		if perr != nil {
+			configstore.SkipWarn("cloudflare", path, perr)
 			continue
 		}
 		tok := strings.TrimSpace(doc.APIToken)
@@ -132,7 +140,7 @@ func loadAll(dir string) ([]Credentials, error) {
 			ID: doc.ID, Label: label, APIToken: tok,
 			AccountID: strings.TrimSpace(doc.AccountID),
 			Accounts:  accounts, BaseURL: base, Timeout: time.Duration(timeout) * time.Millisecond,
-		})
+			Proxy: proxyURL})
 	}
 	return out, nil
 }
@@ -187,8 +195,7 @@ func api(ctx context.Context, creds Credentials, method, path, accountID string,
 		Method: method, BaseURL: creds.BaseURL, Path: path, Query: query, Body: body,
 		Timeout:    creds.Timeout,
 		Headers:    map[string]string{"Authorization": "Bearer " + creds.APIToken},
-		ExpandPath: func(p string) (string, error) { return expandPath(creds, p, accountID) },
-	})
+		ExpandPath: func(p string) (string, error) { return expandPath(creds, p, accountID) }, Proxy: creds.Proxy})
 }
 
 func Register(s *server.MCPServer) {

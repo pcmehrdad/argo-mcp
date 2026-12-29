@@ -17,6 +17,7 @@ import (
 
 	"github.com/pcmehrdad/argo-mcp/internal/configstore"
 	"github.com/pcmehrdad/argo-mcp/internal/mcputil"
+	"github.com/pcmehrdad/argo-mcp/internal/proxy"
 	"github.com/pcmehrdad/argo-mcp/internal/upstream"
 )
 
@@ -25,6 +26,7 @@ const defaultBaseURL = "https://api.tailscale.com/api/v2"
 type Credentials struct {
 	ID, Label, APIToken, BaseURL, Tailnet string
 	Timeout                               time.Duration
+	Proxy                                 string
 }
 
 type Public struct {
@@ -44,6 +46,7 @@ type fileDoc struct {
 	Token     string `yaml:"token"`
 	Tailnet   string `yaml:"tailnet"`
 	TimeoutMs int    `yaml:"timeoutMs"`
+	Proxy     string `yaml:"proxy"`
 }
 
 var cache *configstore.Cache[Credentials]
@@ -81,6 +84,11 @@ func loadAll(dir string) ([]Credentials, error) {
 		if doc.Enabled != nil && !*doc.Enabled {
 			continue
 		}
+		proxyURL, perr := proxy.Normalize(doc.Proxy)
+		if perr != nil {
+			configstore.SkipWarn("tailscale", path, perr)
+			continue
+		}
 		tok := firstNonEmpty(doc.APIToken, doc.Token)
 		if tok == "" {
 			configstore.SkipWarn("tailscale", path, fmt.Errorf("apiToken is required"))
@@ -104,7 +112,7 @@ func loadAll(dir string) ([]Credentials, error) {
 			ID: doc.ID, Label: label, APIToken: tok, BaseURL: base,
 			Tailnet: strings.TrimSpace(doc.Tailnet),
 			Timeout: time.Duration(timeout) * time.Millisecond,
-		})
+			Proxy:   proxyURL})
 	}
 	return out, nil
 }
@@ -190,8 +198,7 @@ func Register(s *server.MCPServer) {
 				"Authorization": "Bearer " + creds.APIToken,
 				"Accept":        "application/json",
 			},
-			Timeout: creds.Timeout,
-		})
+			Timeout: creds.Timeout, Proxy: creds.Proxy})
 		if err != nil {
 			return mcputil.TextErr("tailscale_api", auditArgs, err), nil
 		}

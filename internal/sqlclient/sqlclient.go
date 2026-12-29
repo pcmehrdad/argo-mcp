@@ -12,6 +12,14 @@ import (
 	"sync"
 	"time"
 	"unicode/utf8"
+
+	"github.com/go-sql-driver/mysql"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/jackc/pgx/v5/stdlib"
+	"github.com/microsoft/go-mssqldb"
+
+	"github.com/pcmehrdad/argo-mcp/internal/proxy"
 )
 
 // Config is the connection + policy for one instance.
@@ -23,6 +31,7 @@ type Config struct {
 	MaxRows      int
 	QueryTimeout time.Duration
 	MaxOpenConns int
+	Proxy        string
 	fingerprint  string
 }
 
@@ -64,7 +73,7 @@ func Open(ctx context.Context, c Config) (*sql.DB, error) {
 		_ = e.db.Close()
 		delete(p.db, c.ID)
 	}
-	db, err := sql.Open(c.Driver, c.DSN)
+	db, err := openDB(c)
 	if err != nil {
 		return nil, fmt.Errorf("open %s: %w", c.Driver, err)
 	}
@@ -83,6 +92,50 @@ func Open(ctx context.Context, c Config) (*sql.DB, error) {
 	}
 	p.db[c.ID] = &entry{db: db, fp: c.fingerprint}
 	return db, nil
+}
+
+func openDB(c Config) (*sql.DB, error) {
+	proxyRaw := strings.TrimSpace(c.Proxy)
+	if proxyRaw == "" {
+		return sql.Open(c.Driver, c.DSN)
+	}
+	timeout := c.QueryTimeout
+	if timeout <= 0 {
+		timeout = proxy.DefaultTimeout
+	}
+	dial, err := proxy.DialContext(proxyRaw, timeout)
+	if err != nil {
+		return nil, err
+	}
+	switch c.Driver {
+	case "pgx":
+		cfg, err := pgx.ParseConfig(c.DSN)
+		if err != nil {
+			return nil, err
+		}
+		cfg.DialFunc = pgconn.DialFunc(dial)
+		return stdlib.OpenDB(*cfg), nil
+	case "mysql":
+		cfg, err := mysql.ParseDSN(c.DSN)
+		if err != nil {
+			return nil, err
+		}
+		cfg.DialFunc = dial
+		connector, err := mysql.NewConnector(cfg)
+		if err != nil {
+			return nil, err
+		}
+		return sql.OpenDB(connector), nil
+	case "sqlserver":
+		connector, err := mssql.NewConnector(c.DSN)
+		if err != nil {
+			return nil, err
+		}
+		connector.Dialer = proxy.ContextDialer{Dial: dial}
+		return sql.OpenDB(connector), nil
+	default:
+		return nil, fmt.Errorf("proxy dial is not supported for driver %q", c.Driver)
+	}
 }
 
 // CloseAll is used by tests.

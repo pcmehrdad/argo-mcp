@@ -19,6 +19,7 @@ import (
 
 	"github.com/pcmehrdad/argo-mcp/internal/configstore"
 	"github.com/pcmehrdad/argo-mcp/internal/mcputil"
+	"github.com/pcmehrdad/argo-mcp/internal/proxy"
 )
 
 type Credentials struct {
@@ -27,6 +28,7 @@ type Credentials struct {
 	Timeout            time.Duration
 	TLSInsecure        bool
 	fingerprint        string
+	Proxy              string
 }
 
 type Public struct {
@@ -49,6 +51,7 @@ type fileDoc struct {
 	Secret      string `yaml:"secret"`
 	TimeoutMs   int    `yaml:"timeoutMs"`
 	TLSInsecure *bool  `yaml:"tlsInsecure"`
+	Proxy       string `yaml:"proxy"`
 }
 
 var cache *configstore.Cache[Credentials]
@@ -86,6 +89,11 @@ func loadAll(dir string) ([]Credentials, error) {
 		if doc.Enabled != nil && !*doc.Enabled {
 			continue
 		}
+		proxyURL, perr := proxy.Normalize(doc.Proxy)
+		if perr != nil {
+			configstore.SkipWarn("npm", path, perr)
+			continue
+		}
 		base, err := normalizeBase(firstNonEmpty(doc.BaseURL, doc.URL))
 		if err != nil {
 			configstore.SkipWarn("npm", path, err)
@@ -113,8 +121,9 @@ func loadAll(dir string) ([]Credentials, error) {
 			ID: doc.ID, Label: label, BaseURL: base,
 			Email: email, Password: password,
 			Timeout: time.Duration(timeout) * time.Millisecond, TLSInsecure: tlsInsecure,
-		}
+			Proxy: proxyURL}
 		c.fingerprint = fingerprint(c)
+		c.Proxy = proxyURL
 		seen[doc.ID] = path
 		out = append(out, c)
 	}
@@ -146,7 +155,7 @@ func normalizeBase(raw string) (string, error) {
 }
 
 func fingerprint(c Credentials) string {
-	b, _ := json.Marshal([]any{c.BaseURL, c.Email, c.Password, c.Timeout, c.TLSInsecure})
+	b, _ := json.Marshal([]any{c.BaseURL, c.Email, c.Password, c.Timeout, c.TLSInsecure, c.Proxy})
 	return string(b)
 }
 

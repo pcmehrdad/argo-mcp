@@ -16,6 +16,7 @@ import (
 
 	"github.com/pcmehrdad/argo-mcp/internal/configstore"
 	"github.com/pcmehrdad/argo-mcp/internal/mcputil"
+	"github.com/pcmehrdad/argo-mcp/internal/proxy"
 	"github.com/pcmehrdad/argo-mcp/internal/upstream"
 )
 
@@ -24,6 +25,7 @@ type Credentials struct {
 	Port                            int
 	TLSInsecure                     bool
 	Timeout                         time.Duration
+	Proxy                           string
 }
 
 type Public struct {
@@ -48,6 +50,7 @@ type fileDoc struct {
 	Secret      string `yaml:"secret"`
 	TLSInsecure *bool  `yaml:"tlsInsecure"`
 	TimeoutMs   int    `yaml:"timeoutMs"`
+	Proxy       string `yaml:"proxy"`
 }
 
 var cache *configstore.Cache[Credentials]
@@ -79,6 +82,11 @@ func loadAll(dir string) ([]Credentials, error) {
 			continue
 		}
 		if doc.Enabled != nil && !*doc.Enabled {
+			continue
+		}
+		proxyURL, perr := proxy.Normalize(doc.Proxy)
+		if perr != nil {
+			configstore.SkipWarn("proxmox", path, perr)
 			continue
 		}
 		if prev, ok := seen[doc.ID]; ok {
@@ -143,7 +151,7 @@ func loadAll(dir string) ([]Credentials, error) {
 		out = append(out, Credentials{
 			ID: doc.ID, Label: label, Token: token, BaseURL: baseURL, Host: host, Port: port,
 			TLSInsecure: tlsInsecure, Timeout: time.Duration(timeout) * time.Millisecond,
-		})
+			Proxy: proxyURL})
 	}
 	return out, nil
 }
@@ -234,8 +242,7 @@ func Register(s *server.MCPServer) {
 					vals.Set(k, fmt.Sprint(v))
 				}
 				return "application/x-www-form-urlencoded", []byte(vals.Encode()), nil
-			},
-		})
+			}, Proxy: creds.Proxy})
 		if err != nil {
 			return mcputil.TextErr("proxmox_api", auditArgs, err), nil
 		}

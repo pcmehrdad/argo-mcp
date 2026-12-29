@@ -15,3 +15,7 @@ headers: {}
 timeoutMs: 60000
 # Set true only for self-signed upstream certs on a trusted LAN.
 # tlsInsecure: true
+
+# Optional outbound proxy for this instance only. Omit or leave empty to dial direct.
+# proxy: "socks5h://user:pass@host:port"
+# also accepted: socks5://..., socks5h://host:port, http://user:pass@host:port, http://host:port

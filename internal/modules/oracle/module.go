@@ -25,6 +25,7 @@ import (
 
 	"github.com/pcmehrdad/argo-mcp/internal/configstore"
 	"github.com/pcmehrdad/argo-mcp/internal/mcputil"
+	"github.com/pcmehrdad/argo-mcp/internal/proxy"
 	"github.com/pcmehrdad/argo-mcp/internal/upstream"
 )
 
@@ -33,6 +34,7 @@ type Credentials struct {
 	KeyFile, PrivateKeyPem, CompartmentID                 string
 	Timeout                                               time.Duration
 	PrivateKey                                            *rsa.PrivateKey
+	Proxy                                                 string
 }
 
 type Public struct {
@@ -56,6 +58,7 @@ type fileDoc struct {
 	KeyFile2      string `yaml:"key_file"`
 	CompartmentID string `yaml:"compartmentId"`
 	TimeoutMs     int    `yaml:"timeoutMs"`
+	Proxy         string `yaml:"proxy"`
 }
 
 var (
@@ -94,6 +97,11 @@ func loadAll(dir string) ([]Credentials, error) {
 			continue
 		}
 		if doc.Enabled != nil && !*doc.Enabled {
+			continue
+		}
+		proxyURL, perr := proxy.Normalize(doc.Proxy)
+		if perr != nil {
+			configstore.SkipWarn("oracle", path, perr)
 			continue
 		}
 		user := strings.TrimSpace(doc.UserOcid)
@@ -152,7 +160,7 @@ func loadAll(dir string) ([]Credentials, error) {
 			ID: doc.ID, Label: label, UserOcid: user, TenancyOcid: tenancy, Fingerprint: fp,
 			Region: region, KeyFile: keyFile, PrivateKeyPem: string(pemBytes), CompartmentID: comp,
 			Timeout: time.Duration(timeout) * time.Millisecond, PrivateKey: priv,
-		})
+			Proxy: proxyURL})
 	}
 	return out, nil
 }
@@ -342,8 +350,7 @@ func api(ctx context.Context, creds Credentials, method, service, path string, q
 	return upstream.Do(ctx, upstream.Request{
 		Method: method, BaseURL: "https://" + host, Path: pathWithQuery,
 		Headers: headers, BodyBytes: bodyBytes, Timeout: creds.Timeout, ForceHTTP1: true,
-		ExpandPath: func(p string) (string, error) { return p, nil },
-	})
+		ExpandPath: func(p string) (string, error) { return p, nil }, Proxy: creds.Proxy})
 }
 
 func Register(s *server.MCPServer) {

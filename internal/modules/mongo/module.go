@@ -26,6 +26,7 @@ import (
 
 	"github.com/pcmehrdad/argo-mcp/internal/configstore"
 	"github.com/pcmehrdad/argo-mcp/internal/mcputil"
+	"github.com/pcmehrdad/argo-mcp/internal/proxy"
 )
 
 type Credentials struct {
@@ -35,6 +36,7 @@ type Credentials struct {
 	MaxRows                                                        int
 	QueryTimeout                                                   time.Duration
 	fingerprint                                                    string
+	Proxy                                                          string
 }
 
 type Public struct {
@@ -59,6 +61,7 @@ type fileDoc struct {
 	AllowWrite     *bool  `yaml:"allowWrite"`
 	MaxRows        int    `yaml:"maxRows"`
 	QueryTimeoutMs int    `yaml:"queryTimeoutMs"`
+	Proxy          string `yaml:"proxy"`
 }
 
 var cache *configstore.Cache[Credentials]
@@ -96,12 +99,17 @@ func loadAll(dir string) ([]Credentials, error) {
 		if doc.Enabled != nil && !*doc.Enabled {
 			continue
 		}
+		proxyURL, perr := proxy.Normalize(doc.Proxy)
+		if perr != nil {
+			configstore.SkipWarn("mongo", path, perr)
+			continue
+		}
 		c := Credentials{
 			ID: doc.ID, URI: strings.TrimSpace(doc.URI), Host: strings.TrimSpace(doc.Host),
 			Port: doc.Port, Database: strings.TrimSpace(doc.Database),
 			Username: strings.TrimSpace(doc.Username), Password: doc.Password,
 			AuthSource: strings.TrimSpace(doc.AuthSource), MaxRows: doc.MaxRows,
-		}
+			Proxy: proxyURL}
 		if doc.AllowWrite != nil {
 			c.AllowWrite = *doc.AllowWrite
 		}
@@ -129,6 +137,7 @@ func loadAll(dir string) ([]Credentials, error) {
 			c.Label = doc.ID
 		}
 		c.fingerprint = fingerprint(c)
+		c.Proxy = proxyURL
 		seen[doc.ID] = path
 		out = append(out, c)
 	}
@@ -136,8 +145,8 @@ func loadAll(dir string) ([]Credentials, error) {
 }
 
 func fingerprint(c Credentials) string {
-	return fmt.Sprintf("%s|%s|%d|%s|%s|%s|%s|%v|%d|%d", c.URI, c.Host, c.Port, c.Database, c.Username, c.Password,
-		c.AuthSource, c.AllowWrite, c.MaxRows, c.QueryTimeout)
+	return fmt.Sprintf("%s|%s|%d|%s|%s|%s|%s|%v|%d|%d|%s", c.URI, c.Host, c.Port, c.Database, c.Username, c.Password,
+		c.AuthSource, c.AllowWrite, c.MaxRows, c.QueryTimeout, c.Proxy)
 }
 
 // URI builds the connection string, URL-encoding credentials.
@@ -213,6 +222,13 @@ func clientFor(ctx context.Context, c Credentials) (*mongo.Client, error) {
 		delete(pool, c.ID)
 	}
 	opts := options.Client().ApplyURI(URI(c)).SetTimeout(c.QueryTimeout)
+	if strings.TrimSpace(c.Proxy) != "" {
+		dial, err := proxy.DialContext(c.Proxy, c.QueryTimeout)
+		if err != nil {
+			return nil, err
+		}
+		opts.SetDialer(proxy.ContextDialer{Dial: dial})
+	}
 	connectCtx, cancel := context.WithTimeout(ctx, c.QueryTimeout)
 	defer cancel()
 	cl, err := mongo.Connect(opts)

@@ -19,6 +19,7 @@ import (
 
 	"github.com/pcmehrdad/argo-mcp/internal/configstore"
 	"github.com/pcmehrdad/argo-mcp/internal/mcputil"
+	"github.com/pcmehrdad/argo-mcp/internal/proxy"
 )
 
 type Credentials struct {
@@ -29,6 +30,7 @@ type Credentials struct {
 	AllowWrite           bool
 	TLS, TLSInsecure     bool
 	Timeout              time.Duration
+	Proxy                string
 }
 
 type Public struct {
@@ -56,6 +58,7 @@ type fileDoc struct {
 	TLS         *bool  `yaml:"tls"`
 	TLSInsecure *bool  `yaml:"tlsInsecure"`
 	TimeoutMs   int    `yaml:"timeoutMs"`
+	Proxy       string `yaml:"proxy"`
 }
 
 var cache *configstore.Cache[Credentials]
@@ -93,11 +96,17 @@ func loadAll(dir string) ([]Credentials, error) {
 		if doc.Enabled != nil && !*doc.Enabled {
 			continue
 		}
+		proxyURL, perr := proxy.Normalize(doc.Proxy)
+		if perr != nil {
+			configstore.SkipWarn("amqp", path, perr)
+			continue
+		}
 		c, err := credentialsFromDoc(doc)
 		if err != nil {
 			configstore.SkipWarn("amqp", path, err)
 			continue
 		}
+		c.Proxy = proxyURL
 		seen[doc.ID] = path
 		out = append(out, c)
 	}

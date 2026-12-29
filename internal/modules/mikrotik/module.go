@@ -5,6 +5,7 @@ import (
 	"crypto/tls"
 	"errors"
 	"fmt"
+	"net"
 	"os"
 	"path/filepath"
 	"strings"
@@ -19,6 +20,7 @@ import (
 	"github.com/pcmehrdad/argo-mcp/internal/configstore"
 	"github.com/pcmehrdad/argo-mcp/internal/mcputil"
 	mt "github.com/pcmehrdad/argo-mcp/internal/mikrotik"
+	"github.com/pcmehrdad/argo-mcp/internal/proxy"
 )
 
 type Credentials struct {
@@ -26,6 +28,7 @@ type Credentials struct {
 	Port                            int
 	TLS, TLSInsecure                bool
 	Timeout                         time.Duration
+	Proxy                           string
 }
 
 type Public struct {
@@ -48,6 +51,7 @@ type fileDoc struct {
 	TLS         bool   `yaml:"tls"`
 	TLSInsecure *bool  `yaml:"tlsInsecure"`
 	TimeoutMs   int    `yaml:"timeoutMs"`
+	Proxy       string `yaml:"proxy"`
 }
 
 var cache *configstore.Cache[Credentials]
@@ -61,6 +65,7 @@ type pooled struct {
 	pass  string
 	tls   bool
 	insec bool
+	proxy string
 }
 
 var (
@@ -97,6 +102,11 @@ func loadAll(dir string) ([]Credentials, error) {
 		if doc.Enabled != nil && !*doc.Enabled {
 			continue
 		}
+		proxyURL, perr := proxy.Normalize(doc.Proxy)
+		if perr != nil {
+			configstore.SkipWarn("mikrotik", path, perr)
+			continue
+		}
 		if prev, ok := seen[doc.ID]; ok {
 			configstore.DuplicateIDWarn("mikrotik", doc.ID, prev, path)
 			continue
@@ -127,7 +137,7 @@ func loadAll(dir string) ([]Credentials, error) {
 		out = append(out, Credentials{
 			ID: doc.ID, Label: label, Host: host, Port: doc.Port, User: user, Password: doc.Password,
 			TLS: doc.TLS, TLSInsecure: tlsInsecure, Timeout: time.Duration(timeout) * time.Millisecond,
-		})
+			Proxy: proxyURL})
 	}
 	return out, nil
 }
@@ -170,17 +180,61 @@ func getPool(creds Credentials) *pooled {
 
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	changed := p.addr != addr || p.user != creds.User || p.pass != creds.Password || p.tls != creds.TLS || p.insec != creds.TLSInsecure
+	changed := p.addr != addr || p.user != creds.User || p.pass != creds.Password || p.tls != creds.TLS || p.insec != creds.TLSInsecure || p.proxy != creds.Proxy
 	p.addr = addr
 	p.user = creds.User
 	p.pass = creds.Password
 	p.tls = creds.TLS
 	p.insec = creds.TLSInsecure
+	p.proxy = creds.Proxy
 	if changed && p.cli != nil {
 		p.cli.Close()
 		p.cli = nil
 	}
 	return p
+}
+
+func dialRouterOS(addr, user, pass string, useTLS, insecure bool, proxyRaw string, timeout time.Duration) (*routeros.Client, error) {
+	if strings.TrimSpace(proxyRaw) == "" {
+		if useTLS {
+			cfg := &tls.Config{InsecureSkipVerify: insecure} //nolint:gosec
+			return routeros.DialTLSTimeout(addr, user, pass, cfg, timeout)
+		}
+		return routeros.DialTimeout(addr, user, pass, timeout)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), timeout)
+	defer cancel()
+	dial, err := proxy.DialContext(proxyRaw, timeout)
+	if err != nil {
+		return nil, err
+	}
+	conn, err := dial(ctx, "tcp", addr)
+	if err != nil {
+		return nil, fmt.Errorf("could not connect to router os: %w", err)
+	}
+	if useTLS {
+		host, _, splitErr := net.SplitHostPort(addr)
+		if splitErr != nil {
+			host = addr
+		}
+		cfg := &tls.Config{InsecureSkipVerify: insecure, ServerName: host} //nolint:gosec
+		tlsConn := tls.Client(conn, cfg)
+		if err := tlsConn.HandshakeContext(ctx); err != nil {
+			_ = conn.Close()
+			return nil, fmt.Errorf("could not connect to router os: %w", err)
+		}
+		conn = tlsConn
+	}
+	cli, err := routeros.NewClient(conn)
+	if err != nil {
+		_ = conn.Close()
+		return nil, fmt.Errorf("could not connect to router os: %w", err)
+	}
+	if err := cli.LoginContext(ctx, user, pass); err != nil {
+		_ = cli.Close()
+		return nil, fmt.Errorf("could not login: %w", err)
+	}
+	return cli, nil
 }
 
 func (p *pooled) dialLocked(timeout time.Duration) error {
@@ -192,12 +246,7 @@ func (p *pooled) dialLocked(timeout time.Duration) error {
 		cli *routeros.Client
 		err error
 	)
-	if p.tls {
-		cfg := &tls.Config{InsecureSkipVerify: p.insec} //nolint:gosec
-		cli, err = routeros.DialTLSTimeout(p.addr, p.user, p.pass, cfg, timeout)
-	} else {
-		cli, err = routeros.DialTimeout(p.addr, p.user, p.pass, timeout)
-	}
+	cli, err = dialRouterOS(p.addr, p.user, p.pass, p.tls, p.insec, p.proxy, timeout)
 	if err != nil {
 		return err
 	}

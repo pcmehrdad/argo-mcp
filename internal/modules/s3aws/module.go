@@ -26,6 +26,7 @@ import (
 
 	"github.com/pcmehrdad/argo-mcp/internal/configstore"
 	"github.com/pcmehrdad/argo-mcp/internal/mcputil"
+	"github.com/pcmehrdad/argo-mcp/internal/proxy"
 	"github.com/pcmehrdad/argo-mcp/internal/s3sig"
 )
 
@@ -39,6 +40,7 @@ type Credentials struct {
 	AllowWrite                  bool
 	Timeout                     time.Duration
 	TLSInsecure                 bool
+	Proxy                       string
 }
 
 type Public struct {
@@ -64,6 +66,7 @@ type fileDoc struct {
 	AllowWrite   *bool  `yaml:"allowWrite"`
 	TimeoutMs    int    `yaml:"timeoutMs"`
 	TLSInsecure  *bool  `yaml:"tlsInsecure"`
+	Proxy        string `yaml:"proxy"`
 }
 
 var cache *configstore.Cache[Credentials]
@@ -101,11 +104,16 @@ func loadAll(dir string) ([]Credentials, error) {
 		if doc.Enabled != nil && !*doc.Enabled {
 			continue
 		}
+		proxyURL, perr := proxy.Normalize(doc.Proxy)
+		if perr != nil {
+			configstore.SkipWarn("s3-aws", path, perr)
+			continue
+		}
 		c := Credentials{
 			ID: doc.ID, BaseURL: strings.TrimRight(strings.TrimSpace(doc.BaseURL), "/"),
 			AccessKey: strings.TrimSpace(doc.AccessKey), SecretKey: doc.SecretKey,
 			Token: strings.TrimSpace(doc.SessionToken), Region: strings.TrimSpace(doc.Region),
-		}
+			Proxy: proxyURL}
 		if c.AccessKey == "" || c.SecretKey == "" {
 			configstore.SkipWarn("s3-aws", path, fmt.Errorf("accessKey and secretKey are required"))
 			continue
@@ -138,6 +146,7 @@ func loadAll(dir string) ([]Credentials, error) {
 		if doc.TLSInsecure != nil {
 			c.TLSInsecure = *doc.TLSInsecure
 		}
+		c.Proxy = proxyURL
 		seen[doc.ID] = path
 		out = append(out, c)
 	}

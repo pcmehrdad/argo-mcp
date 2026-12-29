@@ -22,6 +22,7 @@ import (
 
 	"github.com/pcmehrdad/argo-mcp/internal/configstore"
 	"github.com/pcmehrdad/argo-mcp/internal/mcputil"
+	"github.com/pcmehrdad/argo-mcp/internal/proxy"
 )
 
 type Credentials struct {
@@ -31,6 +32,7 @@ type Credentials struct {
 	Timeout              time.Duration
 	TLSInsecure          bool
 	fingerprint          string
+	Proxy                string
 }
 
 type Public struct {
@@ -54,6 +56,7 @@ type fileDoc struct {
 	AllowWrite  *bool  `yaml:"allowWrite"`
 	TimeoutMs   int    `yaml:"timeoutMs"`
 	TLSInsecure *bool  `yaml:"tlsInsecure"`
+	Proxy       string `yaml:"proxy"`
 }
 
 var cache *configstore.Cache[Credentials]
@@ -91,11 +94,16 @@ func loadAll(dir string) ([]Credentials, error) {
 		if doc.Enabled != nil && !*doc.Enabled {
 			continue
 		}
+		proxyURL, perr := proxy.Normalize(doc.Proxy)
+		if perr != nil {
+			configstore.SkipWarn("minio", path, perr)
+			continue
+		}
 		c := Credentials{
 			ID: doc.ID, BaseURL: strings.TrimRight(strings.TrimSpace(doc.BaseURL), "/"),
 			AccessKey: first(doc.AccessKey, doc.Username),
 			SecretKey: first(doc.SecretKey, doc.Password),
-		}
+			Proxy:     proxyURL}
 		if c.BaseURL == "" || c.AccessKey == "" || c.SecretKey == "" {
 			configstore.SkipWarn("minio", path, fmt.Errorf("baseUrl, accessKey and secretKey are required"))
 			continue
@@ -119,7 +127,8 @@ func loadAll(dir string) ([]Credentials, error) {
 		if doc.TLSInsecure != nil {
 			c.TLSInsecure = *doc.TLSInsecure
 		}
-		c.fingerprint = strings.Join([]string{c.BaseURL, c.AccessKey, c.SecretKey, fmt.Sprint(c.AllowWrite), c.Timeout.String(), fmt.Sprint(c.TLSInsecure)}, "|")
+		c.fingerprint = strings.Join([]string{c.BaseURL, c.AccessKey, c.SecretKey, fmt.Sprint(c.AllowWrite), c.Timeout.String(), fmt.Sprint(c.TLSInsecure), c.Proxy}, "|")
+		c.Proxy = proxyURL
 		seen[doc.ID] = path
 		out = append(out, c)
 	}

@@ -18,6 +18,7 @@ import (
 
 	"github.com/pcmehrdad/argo-mcp/internal/configstore"
 	"github.com/pcmehrdad/argo-mcp/internal/mcputil"
+	"github.com/pcmehrdad/argo-mcp/internal/proxy"
 	"github.com/pcmehrdad/argo-mcp/internal/upstream"
 )
 
@@ -34,6 +35,7 @@ type Credentials struct {
 	DefaultLimit, MaxLimit int
 	Timeout                time.Duration
 	TLSInsecure            bool
+	Proxy                  string
 }
 
 type Public struct {
@@ -64,6 +66,7 @@ type fileDoc struct {
 	MaxLimit     int               `yaml:"maxLimit"`
 	TimeoutMs    int               `yaml:"timeoutMs"`
 	TLSInsecure  *bool             `yaml:"tlsInsecure"`
+	Proxy        string            `yaml:"proxy"`
 }
 
 var cache *configstore.Cache[Credentials]
@@ -99,6 +102,11 @@ func loadAll(dir string) ([]Credentials, error) {
 			continue
 		}
 		if doc.Enabled != nil && !*doc.Enabled {
+			continue
+		}
+		proxyURL, perr := proxy.Normalize(doc.Proxy)
+		if perr != nil {
+			configstore.SkipWarn("vlogs", path, perr)
 			continue
 		}
 		base, err := normalizeBase(firstNonEmpty(doc.BaseURL, doc.URL))
@@ -142,7 +150,7 @@ func loadAll(dir string) ([]Credentials, error) {
 			AccountID: strings.TrimSpace(doc.AccountID), ProjectID: strings.TrimSpace(doc.ProjectID),
 			DefaultLimit: defLimit, MaxLimit: maxLimit,
 			Timeout: time.Duration(timeout) * time.Millisecond, TLSInsecure: tlsInsecure,
-		})
+			Proxy: proxyURL})
 	}
 	return out, nil
 }
@@ -325,8 +333,7 @@ func Register(s *server.MCPServer) {
 		res, err := upstream.Do(ctx, upstream.Request{
 			Method: "POST", BaseURL: creds.BaseURL, Path: "/select/logsql/query", Body: form,
 			EncodeBody: encodeForm, Headers: requestHeaders(creds, args),
-			Timeout: creds.Timeout, TLSInsecure: creds.TLSInsecure, MaxBodyBytes: maxResponseBytes,
-		})
+			Timeout: creds.Timeout, TLSInsecure: creds.TLSInsecure, MaxBodyBytes: maxResponseBytes, Proxy: creds.Proxy})
 		if err != nil {
 			return mcputil.TextErr("vlogs_query", auditArgs, err), nil
 		}
@@ -366,8 +373,7 @@ func Register(s *server.MCPServer) {
 		res, err := upstream.Do(ctx, upstream.Request{
 			Method: method, BaseURL: creds.BaseURL, Path: path, Query: mcputil.ArgMap(args, "query"),
 			Body: args["body"], EncodeBody: encodeForm, Headers: requestHeaders(creds, args),
-			Timeout: creds.Timeout, TLSInsecure: creds.TLSInsecure, MaxBodyBytes: maxResponseBytes,
-		})
+			Timeout: creds.Timeout, TLSInsecure: creds.TLSInsecure, MaxBodyBytes: maxResponseBytes, Proxy: creds.Proxy})
 		if err != nil {
 			return mcputil.TextErr("vlogs_api", auditArgs, err), nil
 		}

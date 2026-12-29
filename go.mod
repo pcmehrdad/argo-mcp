@@ -13,6 +13,7 @@ require (
 	github.com/rabbitmq/amqp091-go v1.17.0
 	github.com/siderolabs/talos/pkg/machinery v1.15.0
 	go.mongodb.org/mongo-driver/v2 v2.11.0
+	golang.org/x/net v0.65.0
 	google.golang.org/grpc v1.86.0
 	google.golang.org/protobuf v1.36.12
 	gopkg.in/yaml.v3 v3.0.1
@@ -76,7 +77,6 @@ require (
 	go.yaml.in/yaml/v2 v2.4.5 // indirect
 	go.yaml.in/yaml/v4 v4.0.0 // indirect
 	golang.org/x/crypto v0.62.0 // indirect
-	golang.org/x/net v0.65.0 // indirect
 	golang.org/x/oauth2 v0.38.0 // indirect
 	golang.org/x/sync v0.25.0 // indirect
 	golang.org/x/sys v0.51.0 // indirect

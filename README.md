@@ -100,6 +100,7 @@ Full inventory — every module, its tools, config keys and example file — liv
 - **Instance files:** only `*.yaml` files are loaded; `*.example.yaml` and `*.yml` are ignored. If two files share the same `id`, the first one wins.
 - **Kubernetes / Talos:** place the client config next to the instance YAML, e.g. `configs/mcp/kubernetes/k8s-home.kubeconfig` or `configs/mcp/talos/talos-home.talosconfig`.
 - **TLS:** `tlsInsecure` defaults to `false`. Set `tlsInsecure: true` per instance for self-signed Proxmox or MikroTik `api-ssl`.
+- **Proxy:** optional `proxy` on any instance YAML (`socks5://`, `socks5h://`, or `http://`, with optional `user:pass@`). Empty or omitted keeps the current direct / environment-proxy behavior. `socks5` resolves DNS locally; `socks5h` asks the proxy to resolve. When the gateway runs in Docker and the proxy listens on the host, point at `host.docker.internal` (`docker-compose.yml` already maps `host.docker.internal:host-gateway`). Proxy passwords are secrets and are never returned by `list_instances`.
 - **Secrets:** real `*.yaml`, keys, kubeconfigs and talosconfigs under `configs/mcp/` are git-ignored.
 
 ### Uptime Kuma (`kuma`)

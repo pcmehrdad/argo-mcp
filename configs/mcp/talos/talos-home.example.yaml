@@ -14,3 +14,7 @@ talosconfig: talos-home.talosconfig
 # nodes:                       # optional default target nodes for requests
 #   - 192.0.2.11
 timeoutMs: 60000
+
+# Optional outbound proxy for this instance only. Omit or leave empty to dial direct.
+# proxy: "socks5h://user:pass@host:port"
+# also accepted: socks5://..., socks5h://host:port, http://user:pass@host:port, http://host:port

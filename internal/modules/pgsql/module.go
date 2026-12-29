@@ -19,6 +19,7 @@ import (
 
 	"github.com/pcmehrdad/argo-mcp/internal/configstore"
 	"github.com/pcmehrdad/argo-mcp/internal/mcputil"
+	"github.com/pcmehrdad/argo-mcp/internal/proxy"
 	"github.com/pcmehrdad/argo-mcp/internal/sqlclient"
 )
 
@@ -31,6 +32,7 @@ type Credentials struct {
 	QueryTimeout                                           time.Duration
 	MaxOpenConns                                           int
 	fingerprint                                            string
+	Proxy                                                  string
 }
 
 type Public struct {
@@ -59,6 +61,7 @@ type fileDoc struct {
 	MaxRows        int    `yaml:"maxRows"`
 	QueryTimeoutMs int    `yaml:"queryTimeoutMs"`
 	MaxOpenConns   int    `yaml:"maxOpenConns"`
+	Proxy          string `yaml:"proxy"`
 }
 
 var cache *configstore.Cache[Credentials]
@@ -96,13 +99,18 @@ func loadAll(dir string) ([]Credentials, error) {
 		if doc.Enabled != nil && !*doc.Enabled {
 			continue
 		}
+		proxyURL, perr := proxy.Normalize(doc.Proxy)
+		if perr != nil {
+			configstore.SkipWarn("pgsql", path, perr)
+			continue
+		}
 		c := Credentials{
 			ID: doc.ID, Host: strings.TrimSpace(doc.Host), Port: doc.Port,
 			Database: strings.TrimSpace(doc.Database), Username: strings.TrimSpace(doc.Username),
 			Password: doc.Password, SSLMode: strings.TrimSpace(doc.SSLMode),
 			DSNOverride: strings.TrimSpace(doc.DSN), MaxRows: doc.MaxRows,
 			MaxOpenConns: doc.MaxOpenConns,
-		}
+			Proxy:        proxyURL}
 		if doc.AllowWrite != nil {
 			c.AllowWrite = *doc.AllowWrite
 		}
@@ -128,6 +136,7 @@ func loadAll(dir string) ([]Credentials, error) {
 			}
 		}
 		c.fingerprint = fingerprint(c)
+		c.Proxy = proxyURL
 		seen[doc.ID] = path
 		out = append(out, c)
 	}
@@ -135,8 +144,8 @@ func loadAll(dir string) ([]Credentials, error) {
 }
 
 func fingerprint(c Credentials) string {
-	return fmt.Sprintf("%s|%d|%s|%s|%s|%s|%s|%v|%d|%d|%d", c.Host, c.Port, c.Database, c.Username,
-		c.Password, c.SSLMode, c.DSNOverride, c.AllowWrite, c.MaxRows, c.QueryTimeout, c.MaxOpenConns)
+	return fmt.Sprintf("%s|%d|%s|%s|%s|%s|%s|%v|%d|%d|%d|%s", c.Host, c.Port, c.Database, c.Username,
+		c.Password, c.SSLMode, c.DSNOverride, c.AllowWrite, c.MaxRows, c.QueryTimeout, c.MaxOpenConns, c.Proxy)
 }
 
 // DSN builds the pgx connection string (URL form so passwords with special characters are safe).
@@ -187,6 +196,7 @@ func resolve(id string) (sqlclient.Config, error) {
 			cfg := sqlclient.Config{
 				ID: c.ID, Driver: "pgx", DSN: DSN(c), AllowWrite: c.AllowWrite,
 				MaxRows: c.MaxRows, QueryTimeout: c.QueryTimeout, MaxOpenConns: c.MaxOpenConns,
+				Proxy: c.Proxy,
 			}
 			cfg.SetFingerprint(c.fingerprint)
 			return cfg, nil

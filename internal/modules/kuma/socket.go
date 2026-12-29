@@ -14,6 +14,8 @@ import (
 	"time"
 
 	"github.com/gorilla/websocket"
+
+	"github.com/pcmehrdad/argo-mcp/internal/proxy"
 )
 
 // readOnlyEvents are Socket.IO events that do not mutate state and are allowed
@@ -104,6 +106,25 @@ func dial(ctx context.Context, c Credentials) (*session, error) {
 	dialer := websocket.Dialer{
 		HandshakeTimeout: c.Timeout,
 		TLSClientConfig:  &tls.Config{InsecureSkipVerify: c.TLSInsecure}, //nolint:gosec // controlled by instance tlsInsecure
+		Proxy:            http.ProxyFromEnvironment,
+	}
+	if strings.TrimSpace(c.Proxy) != "" {
+		pf, err := proxy.ProxyFunc(c.Proxy)
+		if err != nil {
+			return nil, err
+		}
+		dialer.Proxy = pf
+		u, _ := proxy.Parse(c.Proxy)
+		if u != nil && (u.Scheme == proxy.SchemeSOCKS5 || u.Scheme == proxy.SchemeSOCKS5H) {
+			// gorilla maps both socks5 and socks5h through x/net FromURL, which
+			// always sends the hostname. Honor local vs remote DNS ourselves.
+			dial, derr := proxy.DialContext(c.Proxy, c.Timeout)
+			if derr != nil {
+				return nil, derr
+			}
+			dialer.Proxy = nil
+			dialer.NetDialContext = dial
+		}
 	}
 	conn, _, err := dialer.DialContext(ctx, target, http.Header{"Origin": {c.BaseURL}})
 	if err != nil {

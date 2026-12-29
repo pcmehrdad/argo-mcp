@@ -14,3 +14,7 @@ authSource: appdb
 allowWrite: false
 maxRows: 500
 queryTimeoutMs: 30000
+
+# Optional outbound proxy for this instance only. Omit or leave empty to dial direct.
+# proxy: "socks5h://user:pass@host:port"
+# also accepted: socks5://..., socks5h://host:port, http://user:pass@host:port, http://host:port

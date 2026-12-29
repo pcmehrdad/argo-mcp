@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"net"
 	"os"
 	"path/filepath"
 	"strings"
@@ -22,12 +23,14 @@ import (
 
 	"github.com/pcmehrdad/argo-mcp/internal/configstore"
 	"github.com/pcmehrdad/argo-mcp/internal/mcputil"
+	"github.com/pcmehrdad/argo-mcp/internal/proxy"
 )
 
 type Credentials struct {
 	ID, Label, TalosconfigPath, Context string
 	Endpoints, Nodes                    []string
 	Timeout                             time.Duration
+	Proxy                               string
 }
 
 type Public struct {
@@ -49,6 +52,7 @@ type fileDoc struct {
 	Endpoints   []string `yaml:"endpoints"`
 	Nodes       []string `yaml:"nodes"`
 	TimeoutMs   int      `yaml:"timeoutMs"`
+	Proxy       string   `yaml:"proxy"`
 }
 
 var cache *configstore.Cache[Credentials]
@@ -70,7 +74,7 @@ func Init(configRoot string) {
 }
 
 func talosFingerprint(creds Credentials) string {
-	return fmt.Sprintf("%s|%s|%v|%v", creds.TalosconfigPath, creds.Context, creds.Endpoints, creds.Nodes)
+	return fmt.Sprintf("%s|%s|%v|%v|%s", creds.TalosconfigPath, creds.Context, creds.Endpoints, creds.Nodes, creds.Proxy)
 }
 
 func resolvePath(configFile, ref string) string {
@@ -110,6 +114,11 @@ func loadAll(dir string) ([]Credentials, error) {
 		if doc.Enabled != nil && !*doc.Enabled {
 			continue
 		}
+		proxyURL, perr := proxy.Normalize(doc.Proxy)
+		if perr != nil {
+			configstore.SkipWarn("talos", path, perr)
+			continue
+		}
 		tc := strings.TrimSpace(doc.Talosconfig)
 		if tc == "" {
 			tc = strings.TrimSpace(doc.TalosConfig)
@@ -141,7 +150,7 @@ func loadAll(dir string) ([]Credentials, error) {
 		out = append(out, Credentials{
 			ID: doc.ID, Label: label, TalosconfigPath: tcPath, Context: ctxName,
 			Endpoints: append([]string{}, doc.Endpoints...), Nodes: append([]string{}, doc.Nodes...),
-			Timeout: time.Duration(timeout) * time.Millisecond,
+			Timeout: time.Duration(timeout) * time.Millisecond, Proxy: proxyURL,
 		})
 	}
 	return out, nil
@@ -177,11 +186,35 @@ func resolve(id string) (Credentials, error) {
 
 func openClient(creds Credentials) (*client.Client, error) {
 	opts := []client.OptionFunc{
-		client.WithConfigFromFile(creds.TalosconfigPath),
 		// Fail fast on unreachable endpoints; RPC ctx still bounds the call.
 		client.WithGRPCDialOptions(
 			grpc.WithConnectParams(grpc.ConnectParams{MinConnectTimeout: creds.Timeout}),
 		),
+	}
+	if strings.TrimSpace(creds.Proxy) != "" {
+		// Instance YAML proxy wins over talosconfig proxy-url: clear that field so
+		// machinery does not append a later WithContextDialer that would override ours.
+		cfg, err := clientconfig.Open(creds.TalosconfigPath)
+		if err != nil {
+			return nil, err
+		}
+		for _, tctx := range cfg.Contexts {
+			if tctx != nil {
+				tctx.ProxyURL = ""
+			}
+		}
+		opts = append([]client.OptionFunc{client.WithConfig(cfg)}, opts...)
+		dial, err := proxy.DialContext(creds.Proxy, creds.Timeout)
+		if err != nil {
+			return nil, err
+		}
+		opts = append(opts, client.WithGRPCDialOptions(
+			grpc.WithContextDialer(func(ctx context.Context, addr string) (net.Conn, error) {
+				return dial(ctx, "tcp", addr)
+			}),
+		))
+	} else {
+		opts = append([]client.OptionFunc{client.WithConfigFromFile(creds.TalosconfigPath)}, opts...)
 	}
 	if creds.Context != "" {
 		opts = append(opts, client.WithContextName(creds.Context))

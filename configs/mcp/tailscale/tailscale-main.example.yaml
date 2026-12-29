@@ -6,3 +6,7 @@ label: "Tailscale"
 apiToken: tskey-api-change-me
 # tailnet: example.com   # optional metadata; API paths can use '-' for the token's default tailnet
 timeoutMs: 30000
+
+# Optional outbound proxy for this instance only. Omit or leave empty to dial direct.
+# proxy: "socks5h://user:pass@host:port"
+# also accepted: socks5://..., socks5h://host:port, http://user:pass@host:port, http://host:port
