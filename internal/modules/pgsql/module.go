@@ -1,5 +1,5 @@
-// Package pgsql exposes PostgreSQL queries through the pgx driver. Read-only by default;
-// writes require allowWrite: true in the instance YAML.
+// Package pgsql exposes PostgreSQL queries through the pgx driver. Read-only by default,
+// including a READ ONLY transaction; writes require allowWrite: true in the instance YAML.
 package pgsql
 
 import (
@@ -155,6 +155,9 @@ func DSN(c Credentials) string {
 		Path:   "/" + c.Database,
 	}
 	q := url.Values{"sslmode": {mode}, "application_name": {"argo-mcp"}}
+	if !c.AllowWrite {
+		q.Set("default_transaction_read_only", "on")
+	}
 	u.RawQuery = q.Encode()
 	return u.String()
 }
@@ -194,7 +197,7 @@ func resolve(id string) (sqlclient.Config, error) {
 
 func Register(s *server.MCPServer) {
 	s.AddTool(mcp.NewTool("pgsql_query",
-		mcp.WithDescription("Run one SQL statement on PostgreSQL. Read-only by default (SELECT/WITH/SHOW/EXPLAIN/DESCRIBE); writes (INSERT/UPDATE/DELETE/DDL) only work on instances with allowWrite: true. Always bind values with $1, $2 placeholders in args — never interpolate strings. Results are capped by max_rows (default 500)."),
+		mcp.WithDescription("Run one SQL statement on PostgreSQL. Read-only by default (SELECT/WITH/SHOW/EXPLAIN/DESCRIBE); writes (INSERT/UPDATE/DELETE/DDL) only work on instances with allowWrite: true. Read-only instances also refuse data-modifying CTEs, EXPLAIN of writes, and SELECT INTO, and run reads in a READ ONLY transaction. Always bind values with $1, $2 placeholders in args — never interpolate strings. Results are capped by max_rows (default 500)."),
 		mcp.WithString("instance_id", mcp.Required(), mcp.Description("pgsql id from list_instances(module=\"pgsql\")")),
 		mcp.WithString("sql", mcp.Required(), mcp.Description("Single SQL statement")),
 		mcp.WithArray("args", mcp.Description("Positional parameters bound to $1, $2, …")),
@@ -222,7 +225,7 @@ func Register(s *server.MCPServer) {
 		}
 		auditArgs["kind"] = kind
 		var out map[string]any
-		if kind == "read" {
+		if sqlclient.ReturnsRows(sqlText) {
 			out, err = sqlclient.Query(ctx, db, cfg, sqlText, params, mcputil.ArgInt(args, "max_rows", 0))
 		} else {
 			out, err = sqlclient.Exec(ctx, db, cfg, sqlText, params)

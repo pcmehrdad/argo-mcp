@@ -193,7 +193,7 @@ func resolve(id string) (sqlclient.Config, error) {
 
 func Register(s *server.MCPServer) {
 	s.AddTool(mcp.NewTool("sqlserver_query",
-		mcp.WithDescription("Run one SQL statement on Microsoft SQL Server. Read-only by default (SELECT/WITH/EXEC-free); writes only on instances with allowWrite: true. Bind values with @p1, @p2 placeholders in args — never interpolate strings. Results are capped by max_rows (default 500)."),
+		mcp.WithDescription("Run one SQL statement on Microsoft SQL Server. Read-only by default (SELECT/WITH/EXEC-free); writes only on instances with allowWrite: true. Read-only instances also refuse data-modifying CTEs, EXPLAIN of writes, and SELECT INTO. Bind values with @p1, @p2 placeholders in args — never interpolate strings. Results are capped by max_rows (default 500)."),
 		mcp.WithString("instance_id", mcp.Required(), mcp.Description("sqlserver id from list_instances(module=\"sqlserver\")")),
 		mcp.WithString("sql", mcp.Required(), mcp.Description("Single SQL statement")),
 		mcp.WithArray("args", mcp.Description("Positional parameters bound to @p1, @p2, … in order")),
@@ -221,7 +221,7 @@ func Register(s *server.MCPServer) {
 		}
 		auditArgs["kind"] = kind
 		var out map[string]any
-		if kind == "read" {
+		if sqlclient.ReturnsRows(sqlText) {
 			out, err = sqlclient.Query(ctx, db, cfg, sqlText, params, mcputil.ArgInt(args, "max_rows", 0))
 		} else {
 			out, err = sqlclient.Exec(ctx, db, cfg, sqlText, params)

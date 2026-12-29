@@ -1,5 +1,6 @@
 # MySQL / MariaDB through go-sql-driver/mysql. Read-only by default; read-only instances also
-# run with session transaction_read_only=1 so a missed guard still cannot write.
+# run with session transaction_read_only=1 and a READ ONLY transaction, including a custom dsn.
+# Data-modifying CTEs, EXPLAIN of writes, and SELECT INTO are refused. Writes need allowWrite: true.
 # Bind values with ? placeholders in args.
 id: mysql-example
 enabled: true

@@ -1,5 +1,6 @@
-# Microsoft SQL Server through go-mssqldb. Read-only is enforced by the statement guard; SQL Server
-# has no session read-only mode, so pair read-only instances with a db_datareader login.
+# Microsoft SQL Server through go-mssqldb. Read-only is enforced by the statement guard,
+# including data-modifying CTEs, EXPLAIN of writes, and SELECT INTO. SQL Server has no
+# session read-only mode, so pair read-only instances with a db_datareader login.
 # Bind values with @p1, @p2 … in args.
 id: sqlserver-example
 enabled: true

@@ -80,6 +80,13 @@ func TestDSNEncodesPassword(t *testing.T) {
 	if !strings.Contains(dsn, "sslmode=prefer") || !strings.Contains(dsn, "application_name=argo-mcp") {
 		t.Fatalf("missing params: %s", dsn)
 	}
+	if !strings.Contains(dsn, "default_transaction_read_only=on") {
+		t.Fatalf("read-only instances must pin the session read-only: %s", dsn)
+	}
+	rw := DSN(Credentials{Host: "h", Port: 5432, Database: "d", Username: "u", Password: "p", AllowWrite: true})
+	if strings.Contains(rw, "default_transaction_read_only") {
+		t.Fatalf("allowWrite instance must not force read-only: %s", rw)
+	}
 	if got := DSN(Credentials{DSNOverride: "postgres://x"}); got != "postgres://x" {
 		t.Fatalf("dsn override ignored: %s", got)
 	}

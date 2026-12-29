@@ -165,6 +165,9 @@ func Guard(sqlText string, allowWrite bool) (string, error) {
 	} else if !writeKeywords[kw] {
 		return "", fmt.Errorf("refusing statement starting with %q; only SELECT/WITH/SHOW/EXPLAIN/DESCRIBE are treated as reads", kw)
 	}
+	if kind == "read" && hiddenWrite(sqlText) {
+		kind = "write"
+	}
 	if kind == "write" {
 		if !allowWrite {
 			return "", fmt.Errorf("write statement %q refused: instance is read-only (set allowWrite: true in the instance YAML)", kw)
@@ -176,6 +179,12 @@ func Guard(sqlText string, allowWrite bool) (string, error) {
 		return "", fmt.Errorf("multiple statements refused on a read-only instance")
 	}
 	return kind, nil
+}
+
+// ReturnsRows reports whether a statement should run through Query.
+// Data-modifying statements that start with WITH, EXPLAIN, or SELECT still return rows.
+func ReturnsRows(sqlText string) bool {
+	return readOnlyKeywords[Classify(sqlText)]
 }
 
 func hasAdditionalStatements(s string) bool {
@@ -202,11 +211,11 @@ func Query(ctx context.Context, db *sql.DB, c Config, sqlText string, args []any
 	qctx, cancel := context.WithTimeout(ctx, c.QueryTimeout)
 	defer cancel()
 	start := time.Now()
-	rows, err := db.QueryContext(qctx, sqlText, args...)
+	rows, finish, err := queryRows(qctx, db, c, sqlText, args)
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer finish()
 	cols, err := rows.Columns()
 	if err != nil {
 		return nil, err
@@ -238,6 +247,39 @@ func Query(ctx context.Context, db *sql.DB, c Config, sqlText string, args []any
 	return map[string]any{
 		"columns": cols, "rows": out, "row_count": len(out), "truncated": truncated,
 		"max_rows": limit, "duration_ms": time.Since(start).Milliseconds(), "kind": "read",
+	}, nil
+}
+
+// queryRows runs sqlText. Read-only pgsql and mysql instances use a READ ONLY
+// transaction so a custom dsn cannot skip the session guard. SQL Server rejects
+// sql.TxOptions.ReadOnly, so that driver relies on Guard.
+func queryRows(ctx context.Context, db *sql.DB, c Config, sqlText string, args []any) (*sql.Rows, func(), error) {
+	if c.AllowWrite || (c.Driver != "pgx" && c.Driver != "mysql") {
+		rows, err := db.QueryContext(ctx, sqlText, args...)
+		if err != nil {
+			return nil, func() {}, err
+		}
+		return rows, func() { _ = rows.Close() }, nil
+	}
+	conn, err := db.Conn(ctx)
+	if err != nil {
+		return nil, func() {}, err
+	}
+	tx, err := conn.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
+	if err != nil {
+		_ = conn.Close()
+		return nil, func() {}, err
+	}
+	rows, err := tx.QueryContext(ctx, sqlText, args...)
+	if err != nil {
+		_ = tx.Rollback()
+		_ = conn.Close()
+		return nil, func() {}, err
+	}
+	return rows, func() {
+		_ = rows.Close()
+		_ = tx.Rollback()
+		_ = conn.Close()
 	}, nil
 }
 

@@ -1,5 +1,7 @@
 # PostgreSQL through pgx. Read-only by default: only SELECT/WITH/SHOW/EXPLAIN/DESCRIBE run,
-# writes need allowWrite: true. Bind values with $1, $2 … in args, never string interpolation.
+# and data-modifying CTEs, EXPLAIN of writes, and SELECT INTO are refused.
+# Reads also run with default_transaction_read_only. Writes need allowWrite: true.
+# Bind values with $1, $2 … in args, never string interpolation.
 id: pgsql-example
 enabled: true
 label: "PostgreSQL app-db"

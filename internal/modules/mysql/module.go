@@ -202,7 +202,7 @@ func resolve(id string) (sqlclient.Config, error) {
 
 func Register(s *server.MCPServer) {
 	s.AddTool(mcp.NewTool("mysql_query",
-		mcp.WithDescription("Run one SQL statement on MySQL/MariaDB. Read-only by default (SELECT/WITH/SHOW/EXPLAIN/DESCRIBE); writes (INSERT/UPDATE/DELETE/DDL) only work on instances with allowWrite: true. Bind values with ? placeholders in args — never interpolate strings. Results are capped by max_rows (default 500)."),
+		mcp.WithDescription("Run one SQL statement on MySQL/MariaDB. Read-only by default (SELECT/WITH/SHOW/EXPLAIN/DESCRIBE); writes (INSERT/UPDATE/DELETE/DDL) only work on instances with allowWrite: true. Read-only instances also refuse data-modifying CTEs, EXPLAIN of writes, and SELECT INTO, and run reads in a READ ONLY transaction. Bind values with ? placeholders in args — never interpolate strings. Results are capped by max_rows (default 500)."),
 		mcp.WithString("instance_id", mcp.Required(), mcp.Description("mysql id from list_instances(module=\"mysql\")")),
 		mcp.WithString("sql", mcp.Required(), mcp.Description("Single SQL statement")),
 		mcp.WithArray("args", mcp.Description("Positional parameters bound to ? placeholders")),
@@ -230,7 +230,7 @@ func Register(s *server.MCPServer) {
 		}
 		auditArgs["kind"] = kind
 		var out map[string]any
-		if kind == "read" {
+		if sqlclient.ReturnsRows(sqlText) {
 			out, err = sqlclient.Query(ctx, db, cfg, sqlText, params, mcputil.ArgInt(args, "max_rows", 0))
 		} else {
 			out, err = sqlclient.Exec(ctx, db, cfg, sqlText, params)
