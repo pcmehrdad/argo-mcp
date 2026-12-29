@@ -77,7 +77,7 @@ func activeModules() []moduleEntry {
 		{"kuma", "Uptime Kuma monitoring: /metrics + API routes + Socket.IO (allowWrite opt-in). Tools: kuma_status, kuma_api, kuma_socket", wrapList(kuma.ListPublic)},
 		{"pgsql", "PostgreSQL queries (pgx), read-only by default with allowWrite opt-in. Tool: pgsql_query", wrapList(pgsql.ListPublic)},
 		{"mysql", "MySQL/MariaDB queries, read-only by default with allowWrite opt-in. Tool: mysql_query", wrapList(mysql.ListPublic)},
-		{"mongo", "MongoDB operations (find/aggregate/count/command, writes with allowWrite). Tool: mongo_query", wrapList(mongo.ListPublic)},
+		{"mongo", "MongoDB operations (find/aggregate/count; command is allowlisted while read-only; writes with allowWrite). Tool: mongo_query", wrapList(mongo.ListPublic)},
 		{"sqlserver", "Microsoft SQL Server queries, read-only by default with allowWrite opt-in. Tool: sqlserver_query", wrapList(sqlserver.ListPublic)},
 		{"s3", "S3-compatible storage (SigV4): MinIO, Ceph, Garage, …. Read-only default, writes need allowWrite. Tools: s3_ls_buckets, s3_usage, s3_api", wrapList(s3.ListPublic)},
 		{"s3-aws", "Amazon S3 (SigV4, virtual-hosted style, optional session token). Tools: s3_aws_ls_buckets, s3_aws_api", wrapList(s3aws.ListPublic)},

@@ -1,6 +1,7 @@
 // Package mongo exposes MongoDB operations through the official Go driver v2. Read-only by
-// default (find/aggregate/count/distinct/listCollections/listDatabases/command); writes require
-// allowWrite: true in the instance YAML.
+// default (find/aggregate/count/distinct/listCollections/listDatabases, plus allowlisted
+// read-only commands). Writes, including mutating command documents and aggregate $out/$merge,
+// require allowWrite: true in the instance YAML.
 package mongo
 
 import (
@@ -265,7 +266,7 @@ var writeOps = map[string]bool{
 
 func Register(s *server.MCPServer) {
 	s.AddTool(mcp.NewTool("mongo_query",
-		mcp.WithDescription("Run a MongoDB operation. Read ops: find, findOne, aggregate, count, distinct, listCollections, listDatabases. Write ops (insertOne, insertMany, updateOne, updateMany, deleteOne, deleteMany, replaceOne, findOneAndUpdate, createIndex, drop) require allowWrite: true. Filters/pipelines are JSON, e.g. {\"status\":\"open\"}."),
+		mcp.WithDescription("Run a MongoDB operation. Read ops: find, findOne, aggregate, count, distinct, listCollections, listDatabases. op=command is limited to read-only commands while the instance is read-only. Write ops (insertOne, insertMany, updateOne, updateMany, deleteOne, deleteMany, replaceOne, findOneAndUpdate, createIndex, drop) and mutating commands require allowWrite: true. Aggregate stages $out and $merge also require allowWrite: true. Filters/pipelines are JSON, e.g. {\"status\":\"open\"}."),
 		mcp.WithString("instance_id", mcp.Required(), mcp.Description("mongo id from list_instances(module=\"mongo\")")),
 		mcp.WithString("op", mcp.Required(), mcp.Description("Operation: find | findOne | aggregate | count | distinct | listCollections | listDatabases | command | insertOne | insertMany | updateOne | updateMany | deleteOne | deleteMany | replaceOne | findOneAndUpdate | createIndex | drop")),
 		mcp.WithString("collection", mcp.Description("Collection name (not needed for listCollections/listDatabases/command)")),
@@ -278,7 +279,7 @@ func Register(s *server.MCPServer) {
 		mcp.WithArray("documents", mcp.Description("Documents for insertMany")),
 		mcp.WithString("field", mcp.Description("Field name for distinct")),
 		mcp.WithString("database", mcp.Description("Override database")),
-		mcp.WithObject("command", mcp.Description("Raw command document for op=command")),
+		mcp.WithObject("command", mcp.Description("Command document for op=command. While read-only, only allowlisted read commands are accepted.")),
 		mcp.WithNumber("limit", mcp.Description("Result cap (default from instance config)")),
 		mcp.WithNumber("skip", mcp.Description("Documents to skip")),
 	), func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
@@ -294,6 +295,28 @@ func Register(s *server.MCPServer) {
 		if !isWrite && op != "find" && op != "findone" && op != "aggregate" && op != "count" &&
 			op != "distinct" && op != "listcollections" && op != "listdatabases" && op != "command" {
 			return mcputil.TextErr("mongo_query", auditArgs, fmt.Errorf("unsupported op %q", op)), nil
+		}
+		var prepared preparedCommand
+		if op == "command" {
+			var err error
+			prepared, err = prepareCommand(mcputil.ArgMap(args, "command"), creds.AllowWrite)
+			if err != nil {
+				return mcputil.TextErr("mongo_query", auditArgs, err), nil
+			}
+			isWrite = prepared.IsWrite
+			auditArgs["command"] = prepared.Name
+		}
+		if op == "aggregate" {
+			pipeline, err := pipelineArg(args)
+			if err != nil {
+				return mcputil.TextErr("mongo_query", auditArgs, err), nil
+			}
+			if err := refuseWritePipeline(pipeline, creds.AllowWrite); err != nil {
+				return mcputil.TextErr("mongo_query", auditArgs, err), nil
+			}
+			if writes, _ := pipelineWrites(pipeline); writes {
+				isWrite = true
+			}
 		}
 		if isWrite && !creds.AllowWrite {
 			return mcputil.TextErr("mongo_query", auditArgs, fmt.Errorf("write op %q refused: instance is read-only (set allowWrite: true)", op)), nil
@@ -408,12 +431,8 @@ func Register(s *server.MCPServer) {
 			out["databases"] = res
 			out["count"] = len(res)
 		case "command":
-			cmd := mcputil.ArgMap(args, "command")
-			if len(cmd) == 0 {
-				return mcputil.TextErr("mongo_query", auditArgs, fmt.Errorf("command document is required")), nil
-			}
 			var res bson.M
-			if err := db.RunCommand(cctx, cmd).Decode(&res); err != nil {
+			if err := db.RunCommand(cctx, prepared.Doc).Decode(&res); err != nil {
 				return mcputil.TextErr("mongo_query", auditArgs, err), nil
 			}
 			out["result"] = toJSON(res)

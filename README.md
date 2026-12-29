@@ -86,7 +86,7 @@ Each module reads its instances from `configs/mcp/<dir>/*.yaml` and exposes `<pr
 | Reverse proxy | `npm` — Nginx Proxy Manager REST API with JWT auto re-login (`npm_api`) |
 | Mesh VPN | `tailscale` (Tailscale Cloud API v2), `headscale` (self-hosted Headscale API v1) |
 | Hosting panels | `cpanel` — cPanel UAPI, account-scoped token (`cpanel_api`); `whm` — WHM API 1, server-scoped (`whm_api`) |
-| Databases | `pgsql` (`pgsql_query`), `mysql` (`mysql_query`), `mongo` (`mongo_query`), `sqlserver` (`sqlserver_query`) — read-only by default, bound parameters, `allowWrite: true` opt-in |
+| Databases | `pgsql` (`pgsql_query`), `mysql` (`mysql_query`), `mongo` (`mongo_query`), `sqlserver` (`sqlserver_query`) — read-only by default, bound parameters, `allowWrite: true` opt-in. On a read-only mongo instance, `op=command` accepts only allowlisted read commands, and aggregate `$out` / `$merge` are refused |
 | Monitoring | `kuma` — Uptime Kuma (`kuma_status`, `kuma_api`, `kuma_socket`); read-only by default, Socket.IO writes need `allowWrite: true` |
 | Object storage | `s3` (`s3_ls_buckets`, `s3_usage`, `s3_api`) — any S3-compatible endpoint, SigV4; `s3-aws` (`s3_aws_ls_buckets`, `s3_aws_api`) — Amazon S3; `minio` (`minio_api`) — MinIO Console. Writes need `allowWrite: true` |
 | DNS | `pihole` — Pi-hole v6 REST (`pihole_api`); session login, writes need `allowWrite: true` |

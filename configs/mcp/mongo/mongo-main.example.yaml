@@ -1,5 +1,6 @@
 # MongoDB through the official driver v2. Read-only by default (find/findOne/aggregate/count/
-# distinct/listCollections/listDatabases/command); writes need allowWrite: true.
+# distinct/listCollections/listDatabases, and allowlisted read-only commands).
+# Mutating commands and aggregate $out/$merge need allowWrite: true.
 id: mongo-example
 enabled: true
 label: "MongoDB app"
