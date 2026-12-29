@@ -77,16 +77,21 @@ func fakeAPI(t *testing.T, tokens *int32) *httptest.Server {
 	return ts
 }
 
-func testClient(id, base, secret string) *client {
+func testClient(t *testing.T, id, base, secret string) *client {
+	t.Helper()
 	c := Credentials{ID: id, BaseURL: base, ClientID: "cid", ClientSecret: secret, Timeout: 5 * time.Second}
 	c.fingerprint = fingerprint(c)
-	return clientFor(c)
+	cl, err := clientFor(c)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return cl
 }
 
 func TestGraphQLTokenReuseAndRefresh(t *testing.T) {
 	var tokens int32
 	ts := fakeAPI(t, &tokens)
-	cl := testClient("pbx-gql", ts.URL, "sec")
+	cl := testClient(t, "pbx-gql", ts.URL, "sec")
 	ctx := context.Background()
 	for i := 0; i < 3; i++ {
 		env, status, err := cl.graphql(ctx, "{ fetchAllExtensions { totalCount } }", nil)
@@ -111,7 +116,7 @@ func TestGraphQLTokenReuseAndRefresh(t *testing.T) {
 func TestBadClientSecret(t *testing.T) {
 	var tokens int32
 	ts := fakeAPI(t, &tokens)
-	cl := testClient("pbx-bad", ts.URL, "wrong")
+	cl := testClient(t, "pbx-bad", ts.URL, "wrong")
 	if _, _, err := cl.graphql(context.Background(), "{ x }", nil); err == nil || !strings.Contains(err.Error(), "token request failed") {
 		t.Fatalf("expected token failure, got %v", err)
 	}
@@ -120,7 +125,7 @@ func TestBadClientSecret(t *testing.T) {
 func TestSchemaAndReload(t *testing.T) {
 	var tokens int32
 	ts := fakeAPI(t, &tokens)
-	cl := testClient("pbx-schema", ts.URL, "sec")
+	cl := testClient(t, "pbx-schema", ts.URL, "sec")
 	ctx := context.Background()
 
 	root, err := rootFields(ctx, cl, "")
@@ -157,7 +162,7 @@ func TestSchemaAndReload(t *testing.T) {
 func TestRestAndErrors(t *testing.T) {
 	var tokens int32
 	ts := fakeAPI(t, &tokens)
-	cl := testClient("pbx-rest", ts.URL, "sec")
+	cl := testClient(t, "pbx-rest", ts.URL, "sec")
 	ctx := context.Background()
 	p, _ := restPath("/rest/core/users")
 	res, err := cl.authed(ctx, http.MethodGet, cl.apiURL(p), nil, nil)

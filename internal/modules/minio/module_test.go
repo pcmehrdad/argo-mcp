@@ -60,16 +60,29 @@ func TestCallLoginCookie(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	cl := clientFor(Credentials{
+	cl, err := clientFor(Credentials{
 		ID: "t-" + t.Name(), BaseURL: srv.URL, AccessKey: "ak", SecretKey: "sk",
 		Timeout: 5 * time.Second, fingerprint: "fp",
 	})
+	if err != nil {
+		t.Fatal(err)
+	}
 	res, err := cl.call(context.Background(), http.MethodGet, srv.URL+"/api/v1/session", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if res.Status != http.StatusOK {
 		t.Fatalf("status %d body %s", res.Status, res.Body)
+	}
+}
+
+func TestClientForRejectsInvalidProxy(t *testing.T) {
+	_, err := clientFor(Credentials{
+		ID: "t-" + t.Name(), BaseURL: "http://127.0.0.1:9", AccessKey: "ak", SecretKey: "sk",
+		Timeout: 5 * time.Second, Proxy: "not-a-proxy", fingerprint: "fp-bad-proxy",
+	})
+	if err == nil {
+		t.Fatal("invalid proxy must fail closed instead of using the environment proxy")
 	}
 }
 

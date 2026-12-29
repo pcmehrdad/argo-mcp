@@ -127,7 +127,6 @@ func loadAll(dir string) ([]Credentials, error) {
 			c.TLSInsecure = *doc.TLSInsecure
 		}
 		c.fingerprint = strings.Join([]string{c.BaseURL, c.Username, c.Password, c.APIToken, fmt.Sprint(c.AllowWrite), c.Timeout.String(), fmt.Sprint(c.TLSInsecure), c.Proxy}, "|")
-		c.Proxy = proxyURL
 		seen[doc.ID] = path
 		out = append(out, c)
 	}
@@ -171,7 +170,11 @@ func resolve(id string) (Credentials, *client, error) {
 	}
 	for _, c := range all {
 		if c.ID == id {
-			return c, clientFor(c), nil
+			cl, err := clientFor(c)
+			if err != nil {
+				return Credentials{}, nil, err
+			}
+			return c, cl, nil
 		}
 	}
 	return Credentials{}, nil, fmt.Errorf("Unknown rabbitmq instance: %s. Add configs/mcp/rabbitmq/%s.yaml", id, id)

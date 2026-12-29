@@ -136,7 +136,6 @@ func loadAll(dir string) ([]Credentials, error) {
 			Timeout: time.Duration(timeout) * time.Millisecond, TLSInsecure: tlsInsecure,
 			Proxy: proxyURL}
 		c.fingerprint = fingerprint(c)
-		c.Proxy = proxyURL
 		seen[doc.ID] = path
 		out = append(out, c)
 	}
@@ -245,7 +244,7 @@ func entryFor(id string) *entry {
 	return e
 }
 
-func newHTTPClient(c Credentials) *http.Client {
+func newHTTPClient(c Credentials) (*http.Client, error) {
 	tr := &http.Transport{
 		Proxy:                 http.ProxyFromEnvironment,
 		TLSHandshakeTimeout:   10 * time.Second,
@@ -255,8 +254,10 @@ func newHTTPClient(c Credentials) *http.Client {
 	if c.TLSInsecure {
 		tr.TLSClientConfig = &tls.Config{InsecureSkipVerify: true} //nolint:gosec // LAN self-signed
 	}
-	_ = proxy.ApplyTransport(tr, c.Proxy)
-	return &http.Client{Transport: tr}
+	if err := proxy.ApplyTransport(tr, c.Proxy); err != nil {
+		return nil, err
+	}
+	return &http.Client{Transport: tr}, nil
 }
 
 // connect returns a live, initialized client for the instance, reusing the pooled one when the
@@ -276,9 +277,13 @@ func connect(ctx context.Context, c Credentials, e *entry) (*client.Client, erro
 	if c.Token != "" {
 		headers["Authorization"] = "Bearer " + c.Token
 	}
+	httpClient, err := newHTTPClient(c)
+	if err != nil {
+		return nil, err
+	}
 	cli, err := client.NewStreamableHttpClient(c.URL,
 		transport.WithHTTPHeaders(headers),
-		transport.WithHTTPBasicClient(newHTTPClient(c)),
+		transport.WithHTTPBasicClient(httpClient),
 	)
 	if err != nil {
 		return nil, fmt.Errorf("create upstream client: %w", err)
@@ -287,7 +292,7 @@ func connect(ctx context.Context, c Credentials, e *entry) (*client.Client, erro
 	defer cancel()
 	if err := cli.Start(initCtx); err != nil {
 		_ = cli.Close()
-		return nil, fmt.Errorf("start upstream transport: %w", err)
+		return nil, proxy.RedactError(fmt.Errorf("start upstream transport: %w", err), c.Proxy)
 	}
 	_, err = cli.Initialize(initCtx, mcp.InitializeRequest{
 		Params: mcp.InitializeParams{
@@ -298,7 +303,7 @@ func connect(ctx context.Context, c Credentials, e *entry) (*client.Client, erro
 	})
 	if err != nil {
 		_ = cli.Close()
-		return nil, fmt.Errorf("initialize upstream MCP: %w", err)
+		return nil, proxy.RedactError(fmt.Errorf("initialize upstream MCP: %w", err), c.Proxy)
 	}
 	e.cli = cli
 	e.fp = c.fingerprint

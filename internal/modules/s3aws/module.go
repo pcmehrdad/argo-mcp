@@ -146,7 +146,6 @@ func loadAll(dir string) ([]Credentials, error) {
 		if doc.TLSInsecure != nil {
 			c.TLSInsecure = *doc.TLSInsecure
 		}
-		c.Proxy = proxyURL
 		seen[doc.ID] = path
 		out = append(out, c)
 	}
@@ -268,9 +267,13 @@ func do(ctx context.Context, c Credentials, method, path string, query map[strin
 	}
 	s3sig.Sign(req, c.AccessKey, c.SecretKey, c.Region, "s3", body, time.Now())
 
-	res, err := httpClient(c).Do(req)
+	hc, err := httpClient(c)
 	if err != nil {
 		return nil, err
+	}
+	res, err := hc.Do(req)
+	if err != nil {
+		return nil, proxy.RedactError(err, c.Proxy)
 	}
 	defer res.Body.Close()
 	raw, err := io.ReadAll(io.LimitReader(res.Body, maxBody+1))

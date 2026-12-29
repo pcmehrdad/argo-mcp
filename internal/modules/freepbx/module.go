@@ -123,7 +123,6 @@ func loadAll(dir string) ([]Credentials, error) {
 			Timeout: time.Duration(timeout) * time.Millisecond, TLSInsecure: tlsInsecure,
 			Proxy: proxyURL}
 		c.fingerprint = fingerprint(c)
-		c.Proxy = proxyURL
 		seen[doc.ID] = path
 		out = append(out, c)
 	}
@@ -185,7 +184,7 @@ func resolve(id string) (*client, error) {
 	}
 	for _, c := range all {
 		if c.ID == id {
-			return clientFor(c), nil
+			return clientFor(c)
 		}
 	}
 	return nil, fmt.Errorf("Unknown FreePBX instance: %s. Add configs/mcp/freepbx/%s.yaml", id, id)

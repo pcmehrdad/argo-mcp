@@ -9,7 +9,7 @@ import (
 	"github.com/pcmehrdad/argo-mcp/internal/proxy"
 )
 
-func httpClient(c Credentials) *http.Client {
+func httpClient(c Credentials) (*http.Client, error) {
 	tr := &http.Transport{
 		Proxy: http.ProxyFromEnvironment,
 		DialContext: (&net.Dialer{
@@ -21,6 +21,8 @@ func httpClient(c Credentials) *http.Client {
 	if c.TLSInsecure {
 		tr.TLSClientConfig = &tls.Config{InsecureSkipVerify: true} //nolint:gosec // instance opt-in
 	}
-	_ = proxy.ApplyTransport(tr, c.Proxy)
-	return &http.Client{Timeout: c.Timeout, Transport: tr}
+	if err := proxy.ApplyTransport(tr, c.Proxy); err != nil {
+		return nil, err
+	}
+	return &http.Client{Timeout: c.Timeout, Transport: tr}, nil
 }

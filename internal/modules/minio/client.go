@@ -36,11 +36,11 @@ var (
 	pool   = map[string]*client{}
 )
 
-func clientFor(c Credentials) *client {
+func clientFor(c Credentials) (*client, error) {
 	poolMu.Lock()
 	defer poolMu.Unlock()
 	if cl, ok := pool[c.ID]; ok && cl.creds.fingerprint == c.fingerprint {
-		return cl
+		return cl, nil
 	}
 	tr := &http.Transport{
 		Proxy:               http.ProxyFromEnvironment,
@@ -50,10 +50,12 @@ func clientFor(c Credentials) *client {
 	if c.TLSInsecure {
 		tr.TLSClientConfig = &tls.Config{InsecureSkipVerify: true} //nolint:gosec // instance opt-in
 	}
-	_ = proxy.ApplyTransport(tr, c.Proxy)
+	if err := proxy.ApplyTransport(tr, c.Proxy); err != nil {
+		return nil, err
+	}
 	cl := &client{creds: c, http: &http.Client{Transport: tr, Timeout: c.Timeout}}
 	pool[c.ID] = cl
-	return cl
+	return cl, nil
 }
 
 func (cl *client) login(ctx context.Context) error {
@@ -71,7 +73,7 @@ func (cl *client) login(ctx context.Context) error {
 	req.Header.Set("Content-Type", "application/json")
 	res, err := cl.http.Do(req)
 	if err != nil {
-		return err
+		return proxy.RedactError(err, cl.creds.Proxy)
 	}
 	defer res.Body.Close()
 	body, _ := io.ReadAll(io.LimitReader(res.Body, 4096))
@@ -128,7 +130,7 @@ func (cl *client) do(ctx context.Context, method, rawURL string, body []byte) (*
 	}
 	res, err := cl.http.Do(req)
 	if err != nil {
-		return nil, err
+		return nil, proxy.RedactError(err, cl.creds.Proxy)
 	}
 	defer res.Body.Close()
 	data, err := io.ReadAll(io.LimitReader(res.Body, maxBodyBytes+1))

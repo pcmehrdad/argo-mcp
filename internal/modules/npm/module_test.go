@@ -49,16 +49,21 @@ func fakeNPM(t *testing.T, logins *int32) *httptest.Server {
 	return ts
 }
 
-func testClient(id, base, pw string) *client {
+func testClient(t *testing.T, id, base, pw string) *client {
+	t.Helper()
 	c := Credentials{ID: id, BaseURL: base, Email: "mcp@example.com", Password: pw, Timeout: 5 * time.Second}
 	c.fingerprint = fingerprint(c)
-	return clientFor(c)
+	cl, err := clientFor(c)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return cl
 }
 
 func TestLoginReuseAndRefreshOn401(t *testing.T) {
 	var logins int32
 	ts := fakeNPM(t, &logins)
-	cl := testClient("npm-ok", ts.URL, "pw")
+	cl := testClient(t, "npm-ok", ts.URL, "pw")
 	ctx := context.Background()
 
 	for i := 0; i < 3; i++ {
@@ -85,7 +90,7 @@ func TestLoginReuseAndRefreshOn401(t *testing.T) {
 func TestBadCredentials(t *testing.T) {
 	var logins int32
 	ts := fakeNPM(t, &logins)
-	cl := testClient("npm-bad", ts.URL, "wrong")
+	cl := testClient(t, "npm-bad", ts.URL, "wrong")
 	_, err := cl.do(context.Background(), http.MethodGet, cl.apiURL("nginx/proxy-hosts"), nil, nil)
 	if err == nil || !strings.Contains(err.Error(), "npm login failed") {
 		t.Fatalf("expected login failure, got %v", err)

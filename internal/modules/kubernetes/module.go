@@ -244,8 +244,22 @@ func restConfig(creds Credentials) (*rest.Config, error) {
 		cfg.CAData = nil
 		cfg.CAFile = ""
 	}
-	if pf, err := proxy.ProxyFunc(creds.Proxy); err != nil {
+	u, err := proxy.Parse(creds.Proxy)
+	if err != nil {
 		return nil, err
+	}
+	if u != nil && u.Scheme == proxy.SchemeSOCKS5 {
+		// Go and client-go treat socks5 like socks5h. Dial locally so DNS
+		// is resolved here, and disable Proxy so kubeconfig proxy-url cannot
+		// send the hostname to the proxy.
+		dial, derr := proxy.DialContext(creds.Proxy, creds.Timeout)
+		if derr != nil {
+			return nil, derr
+		}
+		cfg.Dial = dial
+		cfg.Proxy = func(*http.Request) (*url.URL, error) { return nil, nil }
+	} else if pf, perr := proxy.ProxyFunc(creds.Proxy); perr != nil {
+		return nil, perr
 	} else if pf != nil {
 		cfg.Proxy = pf
 	}
@@ -331,7 +345,7 @@ func api(ctx context.Context, creds Credentials, method, path string, query map[
 
 	res, err := httpClient.Do(req)
 	if err != nil {
-		return nil, err
+		return nil, proxy.RedactError(err, creds.Proxy)
 	}
 	defer res.Body.Close()
 	raw, err := io.ReadAll(io.LimitReader(res.Body, upstream.MaxResponseBytes+1))

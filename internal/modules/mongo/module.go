@@ -137,7 +137,6 @@ func loadAll(dir string) ([]Credentials, error) {
 			c.Label = doc.ID
 		}
 		c.fingerprint = fingerprint(c)
-		c.Proxy = proxyURL
 		seen[doc.ID] = path
 		out = append(out, c)
 	}

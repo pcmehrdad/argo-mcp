@@ -71,10 +71,13 @@ func TestCallLoginSIDAndReauth(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	cl := clientFor(Credentials{
+	cl, err := clientFor(Credentials{
 		ID: "t-" + t.Name(), BaseURL: srv.URL, Password: "app-pw",
 		Timeout: 5 * time.Second, fingerprint: "fp",
 	})
+	if err != nil {
+		t.Fatal(err)
+	}
 	res, err := cl.do(context.Background(), http.MethodGet, srv.URL+"/api/stats/summary", nil)
 	if err != nil {
 		t.Fatal(err)
@@ -101,10 +104,13 @@ func TestLoginRejectsEmptySID(t *testing.T) {
 	})
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
-	cl := clientFor(Credentials{
+	cl, err := clientFor(Credentials{
 		ID: "t-" + t.Name(), BaseURL: srv.URL, Password: "bad",
 		Timeout: 5 * time.Second, fingerprint: "fp-empty",
 	})
+	if err != nil {
+		t.Fatal(err)
+	}
 	if _, err := cl.do(context.Background(), http.MethodGet, srv.URL+"/api/queries", nil); err == nil {
 		t.Fatal("empty sid must fail login")
 	}

@@ -174,7 +174,7 @@ func Do(ctx context.Context, req Request) (*Result, error) {
 		if ctx.Err() != nil {
 			return nil, fmt.Errorf("timeout after %s (%s %s)", timeout, method, u.Path)
 		}
-		return nil, redactProxyErr(fmt.Errorf("%s %s: %w", method, u.Path, err), req.Proxy)
+		return nil, proxy.RedactError(fmt.Errorf("%s %s: %w", method, u.Path, err), req.Proxy)
 	}
 	defer res.Body.Close()
 
@@ -322,30 +322,6 @@ func sharedClient(tlsInsecure, forceHTTP1 bool, proxyRaw string) (*http.Client, 
 	c := &http.Client{Transport: tr}
 	clients[key] = c
 	return c, nil
-}
-
-func redactProxyErr(err error, proxyRaw string) error {
-	if err == nil {
-		return nil
-	}
-	raw := strings.TrimSpace(proxyRaw)
-	if raw == "" {
-		return err
-	}
-	msg := err.Error()
-	red := proxy.Redact(raw)
-	if strings.Contains(msg, raw) {
-		msg = strings.ReplaceAll(msg, raw, red)
-	}
-	if u, perr := proxy.Parse(raw); perr == nil && u != nil && u.User != nil {
-		if pass, ok := u.User.Password(); ok && pass != "" && strings.Contains(msg, pass) {
-			msg = strings.ReplaceAll(msg, pass, "")
-		}
-	}
-	if msg == err.Error() {
-		return err
-	}
-	return fmt.Errorf("%s", msg)
 }
 
 type clientKey struct {

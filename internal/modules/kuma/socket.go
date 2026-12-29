@@ -128,7 +128,7 @@ func dial(ctx context.Context, c Credentials) (*session, error) {
 	}
 	conn, _, err := dialer.DialContext(ctx, target, http.Header{"Origin": {c.BaseURL}})
 	if err != nil {
-		return nil, fmt.Errorf("kuma websocket dial: %w", err)
+		return nil, proxy.RedactError(fmt.Errorf("kuma websocket dial: %w", err), c.Proxy)
 	}
 	s := &session{
 		conn:   conn,

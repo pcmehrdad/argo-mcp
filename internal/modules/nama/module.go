@@ -251,7 +251,7 @@ func fetchBackupHost(backupURL string, timeout time.Duration, proxyRaw string, t
 	}
 	res, err := client.Do(req)
 	if err != nil {
-		return "", err
+		return "", proxy.RedactError(err, proxyRaw)
 	}
 	defer res.Body.Close()
 	b, err := io.ReadAll(io.LimitReader(res.Body, 1<<20))

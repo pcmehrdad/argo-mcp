@@ -27,6 +27,8 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"time"
 
 	xproxy "golang.org/x/net/proxy"
@@ -270,6 +272,13 @@ func dialHTTPConnect(ctx context.Context, base *net.Dialer, u *url.URL, network,
 	if err != nil {
 		return nil, fmt.Errorf("proxy %s: %w", RedactURL(u), err)
 	}
+	handedOff := false
+	stop := closeOnDone(ctx, conn)
+	defer func() {
+		if !handedOff {
+			_ = stop()
+		}
+	}()
 	if dl, ok := ctx.Deadline(); ok {
 		_ = conn.SetDeadline(dl)
 	} else if base.Timeout > 0 {
@@ -288,26 +297,74 @@ func dialHTTPConnect(ctx context.Context, base *net.Dialer, u *url.URL, network,
 	}
 	if err := req.Write(conn); err != nil {
 		_ = conn.Close()
+		if ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
 		return nil, fmt.Errorf("proxy %s: CONNECT write failed", RedactURL(u))
 	}
 	br := bufio.NewReader(conn)
 	res, err := http.ReadResponse(br, req)
 	if err != nil {
 		_ = conn.Close()
+		if ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
 		return nil, fmt.Errorf("proxy %s: CONNECT read failed", RedactURL(u))
 	}
 	if res.Body != nil {
 		_ = res.Body.Close()
 	}
-	if res.StatusCode != http.StatusOK {
+	if res.StatusCode < 200 || res.StatusCode > 299 {
 		_ = conn.Close()
 		return nil, fmt.Errorf("proxy %s: CONNECT %s: %s", RedactURL(u), address, res.Status)
 	}
 	_ = conn.SetDeadline(time.Time{})
+	// Disarm cancel-close before returning. A coincident cancel must not
+	// close a connection the caller is about to use; if cancel already
+	// closed it, fail instead of handing back a dead socket.
+	if !stop() {
+		if ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
+		return nil, fmt.Errorf("proxy %s: CONNECT cancelled", RedactURL(u))
+	}
+	handedOff = true
 	if br.Buffered() > 0 {
 		return &bufferedConn{Conn: conn, r: br}, nil
 	}
 	return conn, nil
+}
+
+const (
+	connectWatching int32 = iota
+	connectReleased
+	connectAborted
+)
+
+// closeOnDone closes conn when ctx is cancelled so CONNECT handshake I/O
+// unblocks even if ctx has no deadline. stop is idempotent: true means the
+// handshake still owns a live conn; false means cancel already closed it.
+func closeOnDone(ctx context.Context, conn net.Conn) func() bool {
+	var state atomic.Int32
+	var once sync.Once
+	done := make(chan struct{})
+	go func() {
+		select {
+		case <-ctx.Done():
+			if state.CompareAndSwap(connectWatching, connectAborted) {
+				_ = conn.Close()
+			}
+		case <-done:
+		}
+	}()
+	return func() bool {
+		if state.CompareAndSwap(connectWatching, connectReleased) {
+			once.Do(func() { close(done) })
+			return true
+		}
+		once.Do(func() { close(done) })
+		return state.Load() == connectReleased
+	}
 }
 
 type bufferedConn struct {
@@ -319,8 +376,10 @@ func (c *bufferedConn) Read(p []byte) (int, error) { return c.r.Read(p) }
 
 // ApplyTransport points an existing transport at the instance proxy.
 // Empty proxy leaves the transport untouched so http.ProxyFromEnvironment stays.
-// A set proxy uses http.ProxyURL. DialContext is left alone so traffic is not
-// proxied twice. Go's Transport already speaks http, socks5 and socks5h.
+// socks5 resolves DNS locally: Proxy is cleared and DialContext dials through
+// SOCKS, because Go's Transport treats socks5 the same as socks5h.
+// socks5h and http use http.ProxyURL. DialContext is left alone for those
+// schemes so traffic is not proxied twice.
 func ApplyTransport(tr *http.Transport, proxyRaw string) error {
 	if tr == nil {
 		return fmt.Errorf("proxy: nil transport")
@@ -332,12 +391,27 @@ func ApplyTransport(tr *http.Transport, proxyRaw string) error {
 	if u == nil {
 		return nil
 	}
+	return applyURL(tr, u, DefaultTimeout)
+}
+
+func applyURL(tr *http.Transport, u *url.URL, dialTimeout time.Duration) error {
+	if u.Scheme == SchemeSOCKS5 {
+		dial, err := DialContext(canonical(u), dialTimeout)
+		if err != nil {
+			return err
+		}
+		tr.Proxy = nil
+		tr.DialContext = dial
+		return nil
+	}
 	tr.Proxy = http.ProxyURL(u)
 	return nil
 }
 
 // ProxyFunc returns a func for http.Transport.Proxy or rest.Config.Proxy.
 // Empty proxy returns nil so callers keep environment behaviour.
+// socks5 returns a function that yields a nil URL: Go maps socks5 to socks5h,
+// so local DNS must be done with DialContext instead of Proxy.
 func ProxyFunc(proxyRaw string) (func(*http.Request) (*url.URL, error), error) {
 	u, err := Parse(proxyRaw)
 	if err != nil {
@@ -346,7 +420,49 @@ func ProxyFunc(proxyRaw string) (func(*http.Request) (*url.URL, error), error) {
 	if u == nil {
 		return nil, nil
 	}
+	if u.Scheme == SchemeSOCKS5 {
+		return func(*http.Request) (*url.URL, error) { return nil, nil }, nil
+	}
 	return http.ProxyURL(u), nil
+}
+
+// RedactError replaces a configured proxy URL (and user:pass@ userinfo) in err.
+// The password substring alone is left untouched so short secrets cannot wipe
+// unrelated words out of the message.
+func RedactError(err error, proxyRaw string) error {
+	if err == nil {
+		return nil
+	}
+	raw := strings.TrimSpace(proxyRaw)
+	if raw == "" {
+		return err
+	}
+	msg := err.Error()
+	red := Redact(raw)
+	for _, s := range []string{raw} {
+		if s != "" && strings.Contains(msg, s) {
+			msg = strings.ReplaceAll(msg, s, red)
+		}
+	}
+	if norm, nerr := Normalize(raw); nerr == nil && norm != "" && norm != raw && strings.Contains(msg, norm) {
+		msg = strings.ReplaceAll(msg, norm, red)
+	}
+	if u, perr := Parse(raw); perr == nil && u != nil && u.User != nil {
+		if pass, ok := u.User.Password(); ok && pass != "" {
+			userinfo := u.User.Username() + ":" + pass + "@"
+			if strings.Contains(msg, userinfo) {
+				msg = strings.ReplaceAll(msg, userinfo, u.User.Username()+"@")
+			}
+			enc := url.UserPassword(u.User.Username(), pass).String() + "@"
+			if enc != userinfo && strings.Contains(msg, enc) {
+				msg = strings.ReplaceAll(msg, enc, u.User.Username()+"@")
+			}
+		}
+	}
+	if msg == err.Error() {
+		return err
+	}
+	return fmt.Errorf("%s", msg)
 }
 
 // NewTransport builds the shared HTTP transport shape: environment proxies by
@@ -375,7 +491,9 @@ func NewTransport(proxyRaw string, tlsInsecure, forceHTTP1 bool) (*http.Transpor
 		tr.TLSClientConfig = &tls.Config{InsecureSkipVerify: true} //nolint:gosec // LAN self-signed endpoints
 	}
 	if u != nil {
-		tr.Proxy = http.ProxyURL(u)
+		if err := applyURL(tr, u, 10*time.Second); err != nil {
+			return nil, err
+		}
 	}
 	return tr, nil
 }

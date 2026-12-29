@@ -131,7 +131,6 @@ func loadAll(dir string) ([]Credentials, error) {
 		if doc.TLSInsecure != nil {
 			c.TLSInsecure = *doc.TLSInsecure
 		}
-		c.Proxy = proxyURL
 		seen[doc.ID] = path
 		out = append(out, c)
 	}

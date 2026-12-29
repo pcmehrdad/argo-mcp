@@ -50,10 +50,13 @@ func TestCallBasicAuth(t *testing.T) {
 	})
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
-	cl := clientFor(Credentials{
+	cl, err := clientFor(Credentials{
 		ID: "t-" + t.Name(), BaseURL: srv.URL, Username: "mcp", Password: "secret",
 		Timeout: 5 * time.Second, fingerprint: "fp",
 	})
+	if err != nil {
+		t.Fatal(err)
+	}
 	res, err := cl.do(context.Background(), http.MethodGet, srv.URL+"/api/overview", nil)
 	if err != nil {
 		t.Fatal(err)

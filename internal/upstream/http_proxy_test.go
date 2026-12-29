@@ -94,3 +94,22 @@ func TestDo_ProxyPasswordNotInError(t *testing.T) {
 		t.Fatalf("password leaked in error: %s", err)
 	}
 }
+
+func TestDo_RedactDoesNotStripBarePasswordWords(t *testing.T) {
+	_, err := upstream.Do(context.Background(), upstream.Request{
+		Method:  "GET",
+		BaseURL: "http://127.0.0.1:1",
+		Path:    "/timeout",
+		Timeout: 500 * time.Millisecond,
+		Proxy:   "http://user:timeout@127.0.0.1:1",
+	})
+	if err == nil {
+		t.Fatal("expected dial error")
+	}
+	if !strings.Contains(err.Error(), "timeout") {
+		t.Fatalf("error lost the word timeout after redaction: %s", err)
+	}
+	if strings.Contains(err.Error(), "user:timeout@") {
+		t.Fatalf("password leaked in error: %s", err)
+	}
+}

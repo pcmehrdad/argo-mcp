@@ -8,6 +8,7 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"net/http/httptest"
 	"strings"
 	"sync"
 	"testing"
@@ -124,6 +125,26 @@ func TestApplyTransport(t *testing.T) {
 	u, err := tr.Proxy(req)
 	if err != nil || u == nil || u.Host != "127.0.0.1:8080" {
 		t.Fatalf("Proxy = %v, %v", u, err)
+	}
+
+	tr5 := &http.Transport{Proxy: http.ProxyFromEnvironment}
+	if err := ApplyTransport(tr5, "socks5://127.0.0.1:1080"); err != nil {
+		t.Fatal(err)
+	}
+	if tr5.Proxy != nil {
+		t.Fatal("socks5 must not use Transport.Proxy; Go maps socks5 to socks5h")
+	}
+	if tr5.DialContext == nil {
+		t.Fatal("socks5 must install DialContext")
+	}
+
+	trH := &http.Transport{Proxy: http.ProxyFromEnvironment}
+	if err := ApplyTransport(trH, "socks5h://127.0.0.1:1080"); err != nil {
+		t.Fatal(err)
+	}
+	uh, err := trH.Proxy(req)
+	if err != nil || uh == nil || uh.Scheme != "socks5h" {
+		t.Fatalf("socks5h Proxy = %v, %v", uh, err)
 	}
 }
 
@@ -376,6 +397,235 @@ type dialOnly struct {
 
 func (d dialOnly) Dial(network, address string) (net.Conn, error) {
 	return d.fn(network, address)
+}
+
+func TestHTTPTransportSOCKS5LocalVsRemoteDNS(t *testing.T) {
+	origin := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = io.WriteString(w, "ok")
+	}))
+	defer origin.Close()
+
+	socksLn, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer socksLn.Close()
+
+	var mu sync.Mutex
+	var atyps []byte
+	_, originPort, _ := net.SplitHostPort(strings.TrimPrefix(origin.URL, "http://"))
+	go serveSOCKS5(socksLn, net.JoinHostPort("127.0.0.1", originPort), &mu, &atyps)
+
+	target := "http://" + net.JoinHostPort("localhost", originPort) + "/"
+
+	c5, err := HTTPClient("socks5://"+socksLn.Addr().String(), false, false, 3*time.Second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cH, err := HTTPClient("socks5h://"+socksLn.Addr().String(), false, false, 3*time.Second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	res5, err := c5.Get(target)
+	if err != nil {
+		t.Fatal(err)
+	}
+	res5.Body.Close()
+	resH, err := cH.Get(target)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resH.Body.Close()
+
+	deadline := time.Now().Add(2 * time.Second)
+	for time.Now().Before(deadline) {
+		mu.Lock()
+		n := len(atyps)
+		mu.Unlock()
+		if n >= 2 {
+			break
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	if len(atyps) < 2 {
+		t.Fatalf("socks server saw %d connects", len(atyps))
+	}
+	if atyps[0] != 0x01 && atyps[0] != 0x04 {
+		t.Fatalf("HTTP socks5 should send an IP, atyp=%d", atyps[0])
+	}
+	if atyps[1] != 0x03 {
+		t.Fatalf("HTTP socks5h should send a hostname, atyp=%d", atyps[1])
+	}
+}
+
+func TestDialHTTPConnectAccepts2xx(t *testing.T) {
+	origin, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer origin.Close()
+	go func() {
+		c, err := origin.Accept()
+		if err != nil {
+			return
+		}
+		defer c.Close()
+		_, _ = c.Write([]byte("pong"))
+	}()
+
+	proxyLn, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer proxyLn.Close()
+	go func() {
+		c, err := proxyLn.Accept()
+		if err != nil {
+			return
+		}
+		defer c.Close()
+		br := bufio.NewReader(c)
+		req, err := http.ReadRequest(br)
+		if err != nil {
+			return
+		}
+		up, err := net.Dial("tcp", origin.Addr().String())
+		if err != nil {
+			return
+		}
+		defer up.Close()
+		_, _ = io.WriteString(c, "HTTP/1.1 201 Created\r\n\r\n")
+		_ = req
+		go io.Copy(up, br)
+		_, _ = io.Copy(c, up)
+	}()
+
+	dial, err := DialContext("http://"+proxyLn.Addr().String(), 3*time.Second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+	conn, err := dial(ctx, "tcp", origin.Addr().String())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close()
+	buf := make([]byte, 4)
+	if _, err := io.ReadFull(conn, buf); err != nil {
+		t.Fatal(err)
+	}
+	if string(buf) != "pong" {
+		t.Fatalf("got %q", buf)
+	}
+}
+
+func TestDialHTTPConnectCancelWithoutDeadline(t *testing.T) {
+	proxyLn, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer proxyLn.Close()
+	accepted := make(chan struct{})
+	go func() {
+		c, err := proxyLn.Accept()
+		if err != nil {
+			return
+		}
+		defer c.Close()
+		close(accepted)
+		buf := make([]byte, 1)
+		_, _ = c.Read(buf) // hang until the client closes
+		time.Sleep(5 * time.Second)
+	}()
+
+	dial, err := DialContext("http://"+proxyLn.Addr().String(), 10*time.Second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan error, 1)
+	go func() {
+		_, err := dial(ctx, "tcp", "127.0.0.1:9")
+		done <- err
+	}()
+	select {
+	case <-accepted:
+	case <-time.After(2 * time.Second):
+		t.Fatal("proxy did not accept")
+	}
+	cancel()
+	select {
+	case err := <-done:
+		if err == nil {
+			t.Fatal("expected cancel error")
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("CONNECT did not return after cancel")
+	}
+}
+
+func TestDialHTTPConnectLateCancelKeepsConn(t *testing.T) {
+	origin, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer origin.Close()
+	go func() {
+		c, err := origin.Accept()
+		if err != nil {
+			return
+		}
+		defer c.Close()
+		_, _ = c.Write([]byte("pong"))
+		time.Sleep(200 * time.Millisecond)
+	}()
+
+	proxyLn, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer proxyLn.Close()
+	var sawAuth string
+	go serveHTTPConnect(proxyLn, origin.Addr().String(), &sawAuth)
+
+	dial, err := DialContext("http://"+proxyLn.Addr().String(), 3*time.Second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	conn, err := dial(ctx, "tcp", origin.Addr().String())
+	if err != nil {
+		cancel()
+		t.Fatal(err)
+	}
+	defer conn.Close()
+	cancel()
+	buf := make([]byte, 4)
+	if _, err := io.ReadFull(conn, buf); err != nil {
+		t.Fatalf("cancel after CONNECT must not close the returned conn: %v", err)
+	}
+	if string(buf) != "pong" {
+		t.Fatalf("got %q", buf)
+	}
+}
+
+func TestRedactErrorLeavesBarePasswordAlone(t *testing.T) {
+	err := fmt.Errorf("GET /timeout: connection refused")
+	got := RedactError(err, "http://user:timeout@127.0.0.1:8080")
+	if got.Error() != err.Error() {
+		t.Fatalf("bare password must not rewrite unrelated words: %q", got)
+	}
+	leaky := fmt.Errorf("proxyconnect tcp: http://user:timeout@127.0.0.1:8080: refused")
+	red := RedactError(leaky, "http://user:timeout@127.0.0.1:8080")
+	if strings.Contains(red.Error(), "timeout@") || strings.Contains(red.Error(), ":timeout@") {
+		t.Fatalf("userinfo password leaked: %q", red)
+	}
+	if !strings.Contains(red.Error(), "user@127.0.0.1:8080") {
+		t.Fatalf("redacted form missing: %q", red)
+	}
 }
 
 func TestDialEmptyIsDirect(t *testing.T) {
